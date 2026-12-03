@@ -45,7 +45,7 @@ That's it!
 Since December 2026, Last.fm only lets an extension love tracks when its API key owner pays for [Last.fm Pro](https://www.last.fm/pro).
 Scrobbling stays free.
 
-If you enjoy loving tracks from the popup, you can [support the extension on Liberapay](https://liberapay.com/thom4): about 50€ per year covers the subscription.
+If you enjoy loving tracks from the popup, you can [support the extension on Liberapay](https://liberapay.com/thom4): 2€ per week cover the subscription.
 
 # Contribute
 
