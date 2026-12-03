@@ -84,5 +84,8 @@
   },
   "unlove_track": {
     "message": "Retirer des favoris"
+  },
+  "support_scrobbling": {
+    "message": "Les favoris Last.fm nécessitent un abonnement Pro : soutenir sur Liberapay"
   }
 }

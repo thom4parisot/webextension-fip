@@ -87,5 +87,8 @@
   },
   "unlove_track": {
     "message": "Remove from favourites"
+  },
+  "support_scrobbling": {
+    "message": "Last.fm favourites need a Pro subscription: support on Liberapay"
   }
 }

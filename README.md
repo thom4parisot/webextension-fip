@@ -40,6 +40,13 @@ Once installed, the radio playback is accessible by clicking on the FIP logo, fr
 
 That's it!
 
+# Support
+
+Since December 2026, Last.fm only lets an extension love tracks when its API key owner pays for [Last.fm Pro](https://www.last.fm/pro).
+Scrobbling stays free.
+
+If you enjoy loving tracks from the popup, you can [support the extension on Liberapay](https://liberapay.com/thom4): about 50€ per year covers the subscription.
+
 # Contribute
 
 Contributions are friendly welcomed, either they are code, ideas or bug reports.

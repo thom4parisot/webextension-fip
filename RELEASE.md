@@ -84,6 +84,9 @@ https://github.com/thom4parisot/webextension-fip/blob/main/CHANGELOG.fr.md
 
 Signaler un bug ou suggérer une idée :
 https://github.com/thom4parisot/webextension-fip/issues
+
+Soutenir l'extension par un don :
+https://liberapay.com/thom4
 ```
 
 #### English
@@ -104,6 +107,9 @@ https://github.com/thom4parisot/webextension-fip/blob/main/CHANGELOG.en.md
 
 Report a bug or suggest an idea:
 https://github.com/thom4parisot/webextension-fip/issues
+
+Support the extension with a donation:
+https://liberapay.com/thom4
 ```
 
 ## 5. Après la publication
