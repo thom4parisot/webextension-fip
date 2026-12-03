@@ -53,7 +53,8 @@ function generateSignature(params, secret = LAST_FM_SECRET) {
  */
 export class LastfmError extends Error {
   constructor({ error, message }) {
-    super(message);
+    // the code tells what went wrong, such as 9 for an invalid session
+    super(`${message} (code ${error})`);
     this.name = 'LastfmError';
     this.code = error;
   }

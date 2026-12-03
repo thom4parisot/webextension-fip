@@ -24,6 +24,13 @@ export const LOVED_TTL = 7 * 24 * 60 * 60 * 1000;
 const MAX_STATES = 200;
 
 /**
+ * Last.fm error code for a track it does not know.
+ *
+ * @see https://www.last.fm/api/errorcodes
+ */
+const TRACK_NOT_FOUND = 6;
+
+/**
  * A state is pending until Last.fm confirms it.
  *
  * @param {LoveState} state
@@ -115,7 +122,14 @@ export default class LovedTracks {
 
     return this.client.isLoved({ artist: artistOf(step), track: step.title, username })
       // a track unknown to Last.fm cannot be loved: no need to ask again before the TTL
-      .catch(error => error instanceof LastfmError ? false : Promise.reject(error))
+      // other refusals (an invalid session…) tell nothing about the track: nothing is cached
+      .catch(error => {
+        if (error instanceof LastfmError && error.code === TRACK_NOT_FOUND) {
+          return false;
+        }
+
+        throw error;
+      })
       .then(loved => this.remember(step, loved, before))
       .catch(debug);
   }
@@ -157,7 +171,7 @@ export default class LovedTracks {
    * Sends each pending state to Last.fm, one request after the other.
    *
    * - accepted: the state is confirmed as it is;
-   * - refused by Last.fm (`LastfmError`): the state goes back to the confirmed one;
+   * - refused by Last.fm (`LastfmError`): the state goes back to the confirmed one, and the refusal is logged;
    * - network failure: the state stays pending, until the next flush.
    *
    * States are read when the sync starts: a click made meanwhile waits for the next flush.
@@ -174,7 +188,13 @@ export default class LovedTracks {
       .reduce((previous, [key, { artist, track, loved }]) => previous
         .then(() => loved ? this.client.love({ artist, track }) : this.client.unlove({ artist, track }))
         .then(() => this.updateState(key, { confirmed: loved }))
-        .catch(error => error instanceof LastfmError ? this.revertState(key) : debug(error)), Promise.resolve());
+        .catch(error => {
+          debug(error);
+
+          if (error instanceof LastfmError) {
+            this.revertState(key);
+          }
+        }), Promise.resolve());
   }
 
   /**

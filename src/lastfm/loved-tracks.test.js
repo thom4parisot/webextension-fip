@@ -68,6 +68,16 @@ describe('LovedTracks', function(){
       assert.equal(lovedTracks.states['lee fields|ladies'], undefined);
     });
 
+    it('should log an action refused by Last.fm, with its code', async (t) => {
+      const log = t.mock.method(console, 'error', () => {});
+      client.love.mock.mockImplementationOnce(() => Promise.reject(new LastfmError({ error: 9, message: 'Invalid session key' })));
+
+      await lovedTracks.love(LADIES);
+
+      assert.equal(log.mock.callCount(), 1);
+      assert.match(log.mock.calls[0].arguments[0].message, /Invalid session key \(code 9\)/);
+    });
+
     it('should restore the last synced state when Last.fm refuses an action', async () => {
       await lovedTracks.love(LADIES);
       client.unlove.mock.mockImplementationOnce(() => Promise.reject(new LastfmError({ error: 9, message: 'Invalid session key' })));
@@ -105,6 +115,29 @@ describe('LovedTracks', function(){
 
       assert.equal(client.isLoved.mock.callCount(), 1);
       assert.partialDeepStrictEqual(lovedTracks.states['vulfpeck|carousel'], { loved: false, confirmed: false });
+    });
+
+    it('should log a refusal from Last.fm, unless the track is unknown', async (t) => {
+      const log = t.mock.method(console, 'error', () => {});
+      client.isLoved.mock.mockImplementationOnce(() => Promise.reject(new LastfmError({ error: 6, message: 'Track not found' })));
+      client.isLoved.mock.mockImplementationOnce(() => Promise.reject(new LastfmError({ error: 9, message: 'Invalid session key' })), 1);
+
+      await lovedTracks.lookup([LADIES, CAROUSEL]);
+
+      assert.equal(log.mock.callCount(), 1);
+      assert.match(log.mock.calls[0].arguments[0].message, /code 9/);
+    });
+
+    it('should ask again after any other refusal from Last.fm', async (t) => {
+      t.mock.method(console, 'error', () => {});
+      client.isLoved.mock.mockImplementationOnce(() => Promise.reject(new LastfmError({ error: 9, message: 'Invalid session key' })));
+
+      await lovedTracks.lookup([CAROUSEL]);
+      assert.equal(lovedTracks.states['vulfpeck|carousel'], undefined);
+
+      await lovedTracks.lookup([CAROUSEL]);
+      assert.equal(client.isLoved.mock.callCount(), 2);
+      assert.partialDeepStrictEqual(lovedTracks.states['vulfpeck|carousel'], { loved: true, confirmed: true });
     });
 
     it('should ask again after a network failure', async () => {
