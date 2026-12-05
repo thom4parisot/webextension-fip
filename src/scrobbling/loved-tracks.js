@@ -24,13 +24,6 @@ export const LOVED_TTL = 7 * 24 * 60 * 60 * 1000;
 const MAX_STATES = 200;
 
 /**
- * Last.fm error code for a track it does not know.
- *
- * @see https://www.last.fm/api/errorcodes
- */
-const TRACK_NOT_FOUND = 6;
-
-/**
  * A state is pending until Last.fm confirms it.
  *
  * @param {LoveState} state
@@ -125,10 +118,10 @@ export default class LovedTracks {
     }
 
     return this.client.isLoved({ artist: artistOf(step), track: step.title, username })
-      // a track unknown to Last.fm cannot be loved: no need to ask again before the TTL
+      // a track unknown to the service cannot be loved: no need to ask again before the TTL
       // other refusals (an invalid session…) tell nothing about the track: nothing is cached
       .catch(error => {
-        if (error instanceof ScrobblingError && error.code === TRACK_NOT_FOUND) {
+        if (error instanceof ScrobblingError && error.code === this.client.service.errors.trackNotFound) {
           return false;
         }
 

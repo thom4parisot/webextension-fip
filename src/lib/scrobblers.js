@@ -9,6 +9,14 @@
  * @property {String} apiUrl
  * @property {String} authUrl Where the user grants access to the extension
  * @property {(username: String) => String} profileUrl
+ * @property {ScrobblerErrors} errors Codes of the errors the extension handles
+ */
+
+/**
+ * Error codes of a service.
+ *
+ * @typedef {Object} ScrobblerErrors
+ * @property {Number} trackNotFound A track unknown to the service, which cannot be loved
  */
 
 /**
@@ -25,6 +33,8 @@ export const scrobblers = {
     apiUrl: 'https://ws.audioscrobbler.com/2.0/',
     authUrl: 'https://www.last.fm/api/auth/',
     profileUrl: username => `https://www.last.fm/user/${username}`,
+    // https://www.last.fm/api/errorcodes
+    errors: { trackNotFound: 6 },
   },
   librefm: {
     id: 'librefm',
@@ -34,6 +44,8 @@ export const scrobblers = {
     apiUrl: 'https://libre.fm/2.0/',
     authUrl: 'https://libre.fm/api/auth/',
     profileUrl: username => `https://libre.fm/user/${username}`,
+    // https://github.com/someonewithpc/gnufm/blob/master/nixtape/2.0/index.php
+    errors: { trackNotFound: 7 },
   },
 };
 

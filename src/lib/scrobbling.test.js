@@ -159,4 +159,15 @@ describe('ScrobblingAPI', function(){
       code: 9,
     });
   });
+  it('should read the errors of GNU FM, converted from XML', async (t) => {
+    t.mock.method(globalThis, 'fetch', () => Promise.resolve({
+      json: () => ({ error: { '#text': 'Invalid resource specified', code: '7' } }),
+    }));
+
+    await assert.rejects(new ScrobblingAPI(scrobblers.librefm, 'dummy token').love({ artist: song.authors, track: song.title }), {
+      name: 'ScrobblingError',
+      message: 'Invalid resource specified (code 7)',
+      code: 7,
+    });
+  });
 });

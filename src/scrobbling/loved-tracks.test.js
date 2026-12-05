@@ -5,14 +5,15 @@ import LovedTracks, { LOVED_TTL } from './loved-tracks.js';
 import { ScrobblingError } from '../lib/scrobbling.js';
 import Preferences from '../lib/preferences.js';
 import { createStorage } from '../lib/test-doubles.js';
+import { scrobblers } from '../lib/scrobblers.js';
 
 const LADIES = { authors: 'Lee Fields', title: 'Ladies' };
 const CAROUSEL = { authors: 'Vulfpeck', title: 'Carousel' };
 const DAY = 24 * 60 * 60 * 1000;
 
-function createClient () {
+function createClient (service = scrobblers.lastfm) {
   return {
-    service: { id: 'lastfm' },
+    service,
     isConfigured: () => true,
     love: mock.fn(() => Promise.resolve({})),
     unlove: mock.fn(() => Promise.resolve({})),
@@ -110,6 +111,19 @@ describe('LovedTracks', function(){
 
     it('should remember a track unknown to Last.fm as not loved', async () => {
       client.isLoved.mock.mockImplementationOnce(() => Promise.reject(new ScrobblingError({ error: 6, message: 'Track not found' })));
+
+      await lovedTracks.lookup([CAROUSEL]);
+      await lovedTracks.lookup([CAROUSEL]);
+
+      assert.equal(client.isLoved.mock.callCount(), 1);
+      assert.partialDeepStrictEqual(lovedTracks.states['vulfpeck|carousel'], { loved: false, confirmed: false });
+    });
+
+    it('should remember a track unknown to Libre.fm as not loved', async () => {
+      await preferences.set('scrobbling.librefm.username', 'jane');
+      client = createClient(scrobblers.librefm);
+      lovedTracks = new LovedTracks({ preferences, client });
+      client.isLoved.mock.mockImplementationOnce(() => Promise.reject(new ScrobblingError({ error: { code: '7', '#text': 'Invalid resource specified' } })));
 
       await lovedTracks.lookup([CAROUSEL]);
       await lovedTracks.lookup([CAROUSEL]);

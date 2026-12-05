@@ -47,14 +47,22 @@ export function generateSignature(params, { key, secret }) {
 /**
  * Request refused by the scrobbling service, as opposed to a network failure.
  *
+ * Two shapes of error:
+ * - Last.fm, and GNU FM `report_failure()`: `{error: 9, message: 'Invalid session key'}`;
+ * - GNU FM errors converted from XML: `{error: {code: '7', '#text': 'Invalid resource specified'}}`.
+ *
  * @see https://www.last.fm/api/errorcodes
+ * @see https://github.com/someonewithpc/gnufm/blob/master/nixtape/api/JSONEncoder.php
  */
 export class ScrobblingError extends Error {
   constructor({ error, message }) {
+    const code = Number(typeof error === 'object' ? error.code : error);
+    const text = typeof error === 'object' ? error['#text'] : message;
+
     // the code tells what went wrong, such as 9 for an invalid session
-    super(`${message} (code ${error})`);
+    super(`${text} (code ${code})`);
     this.name = 'ScrobblingError';
-    this.code = error;
+    this.code = code;
   }
 }
 
