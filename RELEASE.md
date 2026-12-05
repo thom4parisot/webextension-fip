@@ -55,9 +55,33 @@ gh attestation verify "$TMPDIR/webextension-fip-vX.Y.Z.zip" --repo thom4parisot/
 Les deux stores reçoivent le même zip, téléchargé depuis la release GitHub.
 
 - **Firefox Add-ons** : déposer `webextension-fip-vX.Y.Z.zip`, puis `webextension-fip-vX.Y.Z-source.zip` quand AMO demande les sources. Indiquer aux relecteurs la section [Build from source](README.md#build-from-source) du README.
-- **Chrome Web Store** : déposer `webextension-fip-vX.Y.Z.zip`. Pour les « Verified uploads », `npm run package:crx` signe un CRX (macOS uniquement, clé dans le trousseau : voir [`scripts/package-crx.sh`](scripts/package-crx.sh)).
+- **Chrome Web Store** : déposer `webextension-fip-vX.Y.Z.zip`, ou le CRX signé pour les « Verified uploads » (voir [Signer le CRX](#signer-le-crx)).
 
 Les deux stores relisent chacun de leur côté. Si l'un demande un changement, il part dans une version `patch`, publiée sur les deux stores pour garder les mêmes numéros.
+
+### Signer le CRX
+
+Avec les « Verified uploads », le Chrome Web Store n'accepte que les paquets signés par notre clé privée.
+`npm run package:crx` construit l'extension et la signe dans `dist/webextension-fip-vX.Y.Z.crx`, avec la clé lue sur l'entrée standard :
+
+```bash
+security find-generic-password -s webextension-fip-crx -w | base64 --decode | npm run package:crx
+```
+
+La clé vit dans le trousseau macOS, encodée en base64, sous le mot de passe générique `webextension-fip-crx` : elle passe par le pipe sans jamais être écrite sur le disque.
+Sans clé sur l'entrée standard, la commande attend une saisie : Ctrl-C pour l'interrompre.
+
+Création de la clé, une seule fois :
+
+```bash
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 | base64 | tr -d '\n' | xargs -0 security add-generic-password -a "$USER" -s webextension-fip-crx -w
+```
+
+Clé publique, pour l'onglet « Package » du tableau de bord du Chrome Web Store :
+
+```bash
+security find-generic-password -s webextension-fip-crx -w | base64 --decode | openssl rsa -pubout
+```
 
 ### Description du Chrome Web Store
 
