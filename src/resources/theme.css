@@ -2,10 +2,10 @@
  * Colours and typography shared by the popup and the options page.
  */
 :root {
-  --brand-color: #e07;
+  --brand-color: #e2007a;
   --background-color: #fafafa;
   --alternate-background-color: #f0f0f0;
-  --border-color: #e07;
+  --border-color: #e2007a;
   --foreground-color: var(--brand-color);
   --text-color: #212529;
   --text-icon-color: #383e45;
@@ -26,4 +26,15 @@ body {
   color: var(--text-color);
   font-family: "Helvetica Neue", "Trebuchet MS", Trebuchet, sans-serif;
   font-size: 14px;
+}
+
+/* the FIP colour lacks contrast as a text colour: it underlines the links instead */
+a {
+  border-bottom: 1px solid var(--brand-color);
+  color: var(--text-color);
+  text-decoration: none;
+}
+a:hover,
+a:focus {
+  border-bottom-color: transparent;
 }
