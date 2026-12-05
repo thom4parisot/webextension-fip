@@ -96,16 +96,16 @@ export default class ScrobblingController {
       return this.preferences.setAll({
         [`scrobbling.${service.id}.token`]: sessionKey,
         [`scrobbling.${service.id}.username`]: userName,
-        'scrobbling.enabled': true,
       });
     });
   }
 
   scrobble(steps) {
     const radioState = this.preferences.get('radio.state');
-    const isScrobblingEnabled = this.preferences.get('scrobbling.enabled', true);
+    // only once the user enabled it: the loved tracks work anyway
+    const isScrobblingEnabled = this.preferences.get('scrobbling.enabled') === true;
 
-    if (radioState !== states.PLAYING || isScrobblingEnabled === false) {
+    if (radioState !== states.PLAYING || !isScrobblingEnabled) {
       return;
     }
 

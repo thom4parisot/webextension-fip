@@ -10,7 +10,8 @@ export default function ScrobblingController($scope, chrome, preferences){
 
   const load = () => {
     $scope.settings.service = preferences.get('scrobbling.service', DEFAULT_SCROBBLER);
-    $scope.settings.enabled = preferences.get('scrobbling.enabled');
+    // off until the user enables it
+    $scope.settings.enabled = preferences.get('scrobbling.enabled') === true;
     $scope.usernames = Object.fromEntries($scope.scrobblers.map(({ id }) => [id, preferences.get(`scrobbling.${id}.username`)]));
   };
 

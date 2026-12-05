@@ -127,13 +127,13 @@
 
         <div class="option__group">
           <label>
-            <input type="radio" name="scrobbling-enabled" ng-model="settings.enabled" ng-value="true" ng-change="saveEnabled()">
-            {{'scrobbling_on' | i18n}}
+            <input type="radio" name="scrobbling-enabled" ng-model="settings.enabled" ng-value="false" ng-change="saveEnabled()">
+            {{'scrobbling_off' | i18n}}
           </label>
 
           <label>
-            <input type="radio" name="scrobbling-enabled" ng-model="settings.enabled" ng-value="false" ng-change="saveEnabled()">
-            {{'scrobbling_off' | i18n}}
+            <input type="radio" name="scrobbling-enabled" ng-model="settings.enabled" ng-value="true" ng-change="saveEnabled()">
+            {{'scrobbling_on' | i18n}}
           </label>
         </div>
       </fieldset>

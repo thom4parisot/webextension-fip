@@ -92,6 +92,37 @@ describe('ScrobblingController', function(){
     assert.equal(request.mock.callCount(), 0);
   });
 
+  describe('#scrobble', () => {
+    const onAir = () => [{ ...LADIES, start_time: Date.now() - 60_000, end_time: Date.now() + 60_000 }];
+
+    beforeEach(() => preferences.set('radio.state', 'PLAYING'));
+
+    it('should scrobble once the user enabled it', async () => {
+      await preferences.set('scrobbling.enabled', true);
+
+      controller.scrobble(onAir());
+      await settle();
+
+      assert.deepStrictEqual(requestedUrls(), ['https://ws.audioscrobbler.com']);
+    });
+
+    it('should not scrobble until the user enabled it', async () => {
+      controller.scrobble(onAir());
+      await settle();
+
+      assert.equal(request.mock.callCount(), 0);
+    });
+
+    it('should not scrobble once the user disabled it', async () => {
+      await preferences.set('scrobbling.enabled', false);
+
+      controller.scrobble(onAir());
+      await settle();
+
+      assert.equal(request.mock.callCount(), 0);
+    });
+  });
+
   it('should forget the loved tracks of the previous service', async () => {
     await preferences.set('scrobbling.loved', { 'lee fields|ladies': { loved: true } });
     await preferences.set('scrobbling.service', 'librefm');
@@ -135,7 +166,7 @@ describe('ScrobblingController', function(){
       assert.equal(authUrl.searchParams.get('cb'), 'https://extension.test/auth.html');
     });
 
-    it('should save the session for the service which asked for it', async () => {
+    it('should save the session for the service which asked for it, without enabling scrobbling', async () => {
       await controller.handleMessage({ 'scrobbling.auth.request': 'librefm' });
 
       assert.deepStrictEqual(requestedUrls(), ['https://libre.fm']);
@@ -143,7 +174,7 @@ describe('ScrobblingController', function(){
       assert.equal(preferences.get('scrobbling.librefm.token'), 'new session');
       assert.equal(preferences.get('scrobbling.librefm.username'), 'john');
       assert.equal(preferences.get('scrobbling.lastfm.token'), 'lastfm session');
-      assert.equal(preferences.get('scrobbling.enabled'), true);
+      assert.equal(preferences.get('scrobbling.enabled'), null);
     });
 
     it('should save the session for that service, even when the user switched meanwhile', async () => {
