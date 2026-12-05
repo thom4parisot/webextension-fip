@@ -18,6 +18,16 @@ const API_METHODS = {
 };
 
 /**
+ * How long a request may last, in milliseconds: an overloaded service may never answer.
+ */
+const TIMEOUT = 2000;
+
+/**
+ * Delays between the attempts of a failed request, in milliseconds; it is given up after the last one.
+ */
+const RETRY_DELAYS = [30_000, 60_000, 60_000];
+
+/**
  * Generate a signature for the HTTP Call, with the credentials of a service.
  *
  * @see http://www.last.fm/api/authspec#8
@@ -74,6 +84,8 @@ export default class ScrobblingAPI {
   constructor(service, token) {
     this.service = service;
     this.session_key = token || null;
+    /** @type {Function?} Called after each successful request: the service is reachable again */
+    this.onSuccess = null;
   }
 
   /**
@@ -96,12 +108,45 @@ export default class ScrobblingAPI {
   }
 
   /**
+   * Whether a failed request may succeed later: any failure but a refusal of the service, unless it says so.
+   *
+   * @param {Error} error
+   * @returns {Boolean}
+   */
+  isTemporary(error) {
+    return !(error instanceof ScrobblingError) || this.service.errors.temporary.includes(error.code);
+  }
+
+  /**
+   * Send a request to the scrobbling service, retried while it fails for a temporary reason.
+   * No retry while offline: it would fail the same way.
+   *
+   * @param {Object} data
+   */
+  async sendRequest(data) {
+    for (const delay of [...RETRY_DELAYS, undefined]) {
+      try {
+        return await this.sendOnce(data);
+      }
+      catch (error) {
+        const isOnline = globalThis.navigator?.onLine !== false;
+
+        if (delay === undefined || !isOnline || !this.isTemporary(error)) {
+          throw error;
+        }
+
+        await new Promise(resolve => setTimeout(resolve, Math.max(delay, (error.retryAfter ?? 0) * 1000)));
+      }
+    }
+  }
+
+  /**
    * Send a raw HTTP request to the scrobbling service.
    * Also applies some signature magic.
    *
    * @param {Object} data
    */
-  sendRequest(data) {
+  sendOnce(data) {
     const method = API_METHODS[data.method];
     const { key } = this.service;
 
@@ -117,18 +162,27 @@ export default class ScrobblingAPI {
           method,
           mode: 'cors',
           body: method === 'POST' ? params : null,
+          signal: AbortSignal.timeout(TIMEOUT),
           headers: {
             'Content-Type': 'application/x-www-form-urlencoded'
           }
         };
         return fetch(`${this.service.apiUrl}?${method === 'GET' ? params : ''}`, options);
       })
-      .then((response) => response.json())
+      .then((response) => {
+        // overloaded or down: Retry-After tells how many seconds to wait, if any
+        if (response.status === 429 || response.status >= 500) {
+          throw Object.assign(new Error(`HTTP ${response.status}`), { retryAfter: Number(response.headers?.get('Retry-After')) || 0 });
+        }
+
+        return response.json();
+      })
       .then((response) => {
         if (response.error) {
           throw new ScrobblingError(response);
         }
 
+        this.onSuccess?.();
         return response;
       });
   }
@@ -207,11 +261,13 @@ export default class ScrobblingAPI {
    * Tell if a user loves a track.
    *
    * @see https://www.last.fm/api/show/track.getInfo
+   * Not retried: the popup asks again each time it opens.
+   *
    * @param {ScrobblingTrack & {username: String}} params
    * @returns {Promise.<Boolean>}
    */
   isLoved({ artist, track, username }) {
-    return this.sendRequest({ method: 'track.getInfo', artist, track, username })
+    return this.sendOnce({ method: 'track.getInfo', artist, track, username })
       .then(response => response.track.userloved === '1');
   }
 }

@@ -28,11 +28,8 @@ describe('ScrobblingAPI', function(){
 
   const lastfm = scrobblers.lastfm;
 
-  it('should have API and Secret configured', () => {
+  it('should be enabled with an API key and secret only', () => {
     assert.equal(ScrobblingAPI.isEnabled(lastfm), true);
-  });
-
-  it('should be disabled for a service without key', () => {
     assert.equal(ScrobblingAPI.isEnabled({ ...lastfm, key: '' }), false);
     assert.equal(ScrobblingAPI.isEnabled({ ...lastfm, secret: '' }), false);
   });
@@ -103,33 +100,21 @@ describe('ScrobblingAPI', function(){
     });
   });
 
-  it('should love a tune', async (t) => {
-    const getRequest = mockRequest(t);
+  for (const method of ['love', 'unlove']) {
+    it(`should ${method} a tune`, async (t) => {
+      const getRequest = mockRequest(t);
 
-    await new ScrobblingAPI(lastfm, 'dummy token').love({ artist: song.authors, track: song.title });
+      await new ScrobblingAPI(lastfm, 'dummy token')[method]({ artist: song.authors, track: song.title });
 
-    assert.equal(getRequest().method, 'POST');
-    assert.partialDeepStrictEqual(getRequest().params, {
-      method: 'track.love',
-      artist: 'Lee Fields',
-      track: 'Ladies',
-      sk: 'dummy token',
+      assert.equal(getRequest().method, 'POST');
+      assert.partialDeepStrictEqual(getRequest().params, {
+        method: `track.${method}`,
+        artist: 'Lee Fields',
+        track: 'Ladies',
+        sk: 'dummy token',
+      });
     });
-  });
-
-  it('should unlove a tune', async (t) => {
-    const getRequest = mockRequest(t);
-
-    await new ScrobblingAPI(lastfm, 'dummy token').unlove({ artist: song.authors, track: song.title });
-
-    assert.equal(getRequest().method, 'POST');
-    assert.partialDeepStrictEqual(getRequest().params, {
-      method: 'track.unlove',
-      artist: 'Lee Fields',
-      track: 'Ladies',
-      sk: 'dummy token',
-    });
-  });
+  }
 
   it('should tell if a user loves a tune', async (t) => {
     const request = t.mock.method(globalThis, 'fetch', () => Promise.resolve({
@@ -149,8 +134,8 @@ describe('ScrobblingAPI', function(){
     });
   });
 
-  it('should reject a request refused by Last.fm', async (t) => {
-    t.mock.method(globalThis, 'fetch', () => Promise.resolve({
+  it('should reject a request refused by Last.fm, without retrying it', async (t) => {
+    const request = t.mock.method(globalThis, 'fetch', () => Promise.resolve({
       json: () => ({ error: 9, message: 'Invalid session key' }),
     }));
 
@@ -158,6 +143,7 @@ describe('ScrobblingAPI', function(){
       name: 'ScrobblingError',
       code: 9,
     });
+    assert.equal(request.mock.callCount(), 1);
   });
   it('should read the errors of GNU FM, converted from XML', async (t) => {
     t.mock.method(globalThis, 'fetch', () => Promise.resolve({
@@ -169,5 +155,102 @@ describe('ScrobblingAPI', function(){
       message: 'Invalid resource specified (code 7)',
       code: 7,
     });
+  });
+  it('should give up a request after 2 seconds', async (t) => {
+    const timeout = t.mock.method(AbortSignal, 'timeout');
+    const request = t.mock.method(globalThis, 'fetch', () => Promise.resolve({ json: () => ({}) }));
+
+    await new ScrobblingAPI(lastfm, 'dummy token').love({ artist: song.authors, track: song.title });
+
+    assert.deepStrictEqual(timeout.mock.calls[0].arguments, [2000]);
+    assert.equal(request.mock.calls[0].arguments[1].signal, timeout.mock.calls[0].result);
+  });
+  describe('retries', () => {
+    const flush = () => new Promise(resolve => setImmediate(resolve));
+    const networkFailure = () => Promise.reject(new TypeError('fetch failed'));
+    const unavailable = (status, headers = {}) => () => Promise.resolve({ ok: false, status, headers: new Headers(headers), json: () => { throw new SyntaxError('HTML page'); } });
+    const success = () => Promise.resolve({ ok: true, status: 200, json: () => ({}) });
+
+    /**
+     * Moves the mocked clock forward, letting the pending promises settle.
+     */
+    const elapse = async (t, ms) => {
+      await flush();
+      t.mock.timers.tick(ms);
+      await flush();
+    };
+
+    it('should retry a failed request after 30 seconds, 1 minute, then 1 minute, then give up', async (t) => {
+      t.mock.timers.enable({ apis: ['setTimeout'] });
+      const request = t.mock.method(globalThis, 'fetch', unavailable(503));
+
+      const love = new ScrobblingAPI(lastfm, 'dummy token').love({ artist: song.authors, track: song.title });
+      const result = assert.rejects(love, /HTTP 503/);
+
+      await elapse(t, 29_999);
+      assert.equal(request.mock.callCount(), 1);
+      await elapse(t, 1);
+      assert.equal(request.mock.callCount(), 2);
+      await elapse(t, 60_000);
+      assert.equal(request.mock.callCount(), 3);
+      await elapse(t, 60_000);
+      assert.equal(request.mock.callCount(), 4);
+
+      await result;
+    });
+
+    it('should wait as long as the service asks to, when it is longer', async (t) => {
+      t.mock.timers.enable({ apis: ['setTimeout'] });
+      const request = t.mock.method(globalThis, 'fetch', success);
+      request.mock.mockImplementationOnce(unavailable(429, { 'Retry-After': '90' }));
+
+      const love = new ScrobblingAPI(lastfm, 'dummy token').love({ artist: song.authors, track: song.title });
+
+      await elapse(t, 89_999);
+      assert.equal(request.mock.callCount(), 1);
+      await elapse(t, 1);
+      await love;
+      assert.equal(request.mock.callCount(), 2);
+    });
+
+    it('should retry after an error the service tells temporary', async (t) => {
+      t.mock.timers.enable({ apis: ['setTimeout'] });
+      const request = t.mock.method(globalThis, 'fetch', success);
+      request.mock.mockImplementationOnce(() => Promise.resolve({ ok: true, status: 200, json: () => ({ error: { code: '11', '#text': 'Service offline' } }) }));
+
+      const love = new ScrobblingAPI(scrobblers.librefm, 'dummy token').love({ artist: song.authors, track: song.title });
+      await elapse(t, 30_000);
+      await love;
+
+      assert.equal(request.mock.callCount(), 2);
+    });
+
+    it('should not retry asking whether a track is loved: the popup asks again', async (t) => {
+      const request = t.mock.method(globalThis, 'fetch', networkFailure);
+
+      await assert.rejects(new ScrobblingAPI(lastfm, 'dummy token').isLoved({ artist: song.authors, track: song.title, username: 'jane' }), TypeError);
+      assert.equal(request.mock.callCount(), 1);
+    });
+
+    it('should not retry while offline', async (t) => {
+      const navigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+      Object.defineProperty(globalThis, 'navigator', { value: { onLine: false }, configurable: true });
+      t.after(() => Object.defineProperty(globalThis, 'navigator', navigator));
+      const request = t.mock.method(globalThis, 'fetch', networkFailure);
+
+      await assert.rejects(new ScrobblingAPI(lastfm, 'dummy token').love({ artist: song.authors, track: song.title }), TypeError);
+      assert.equal(request.mock.callCount(), 1);
+    });
+
+  });
+
+  it('should tell once a request succeeded', async (t) => {
+    t.mock.method(globalThis, 'fetch', () => Promise.resolve({ json: () => ({}) }));
+    const client = new ScrobblingAPI(lastfm, 'dummy token');
+    client.onSuccess = t.mock.fn();
+
+    await client.love({ artist: song.authors, track: song.title });
+
+    assert.equal(client.onSuccess.mock.callCount(), 1);
   });
 });

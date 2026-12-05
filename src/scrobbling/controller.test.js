@@ -75,7 +75,7 @@ describe('ScrobblingController', function(){
     await preferences.set('scrobbling.service', 'librefm');
 
     controller.processNowPlaying(LADIES);
-    await controller.updateLovedTracks([LADIES]);
+    await controller.handleMessage({ 'scrobbling.refresh': LADIES });
     await settle();
 
     assert.equal(request.mock.callCount(), 0);
@@ -85,7 +85,7 @@ describe('ScrobblingController', function(){
     await preferences.set('scrobbling.service', 'none');
 
     controller.processNowPlaying(LADIES);
-    await controller.updateLovedTracks([LADIES]);
+    await controller.handleMessage({ 'scrobbling.refresh': LADIES });
     await controller.handleMessage({ 'scrobbling.love': LADIES });
     await settle();
 
@@ -123,6 +123,56 @@ describe('ScrobblingController', function(){
     });
   });
 
+  it('should not ask the loved tracks in the background: only the popup asks', async () => {
+    await preferences.set('scrobbling.lastfm.username', 'jane');
+
+    await controller.flushLovedTracks();
+    await settle();
+
+    assert.equal(request.mock.callCount(), 0);
+  });
+
+  describe('queue', () => {
+    const CAROUSEL = { authors: 'Vulfpeck', title: 'Carousel' };
+    const methods = () => request.mock.calls.map(call => Object.fromEntries(call.arguments[1].body ?? new URL(call.arguments[0]).searchParams).method);
+
+    const goOffline = (t) => {
+      const navigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+      Object.defineProperty(globalThis, 'navigator', { value: { onLine: false }, configurable: true });
+      t.after(() => Object.defineProperty(globalThis, 'navigator', navigator));
+
+      return () => Object.defineProperty(globalThis, 'navigator', navigator);
+    };
+
+    it('should keep a scrobble while offline, then send it once another request succeeds', async (t) => {
+      const goOnline = goOffline(t);
+
+      controller.previousBroadcast = LADIES;
+      controller.processScrobbling(CAROUSEL);
+      await settle();
+      assert.partialDeepStrictEqual(preferences.get('scrobbling.queue'), [{ service: 'lastfm', method: 'scrobble', params: { artist: 'Lee Fields', track: 'Ladies' } }]);
+
+      goOnline();
+      controller.processNowPlaying(CAROUSEL);
+      await settle();
+      await settle();
+
+      assert.deepStrictEqual(methods(), ['track.updateNowPlaying', 'track.scrobble']);
+      assert.deepStrictEqual(preferences.get('scrobbling.queue'), []);
+    });
+
+    it('should not send the queue while the radio is errored', async () => {
+      await preferences.set('radio.state', 'ERRORED');
+      await preferences.set('scrobbling.queue', [{ id: '1', service: 'lastfm', method: 'scrobble', params: { artist: 'Lee Fields', track: 'Ladies', when: 1000 } }]);
+
+      controller.processNowPlaying(CAROUSEL);
+      await settle();
+      await settle();
+
+      assert.deepStrictEqual(methods(), ['track.updateNowPlaying']);
+    });
+  });
+
   it('should forget the loved tracks of the previous service', async () => {
     await preferences.set('scrobbling.loved', { 'lee fields|ladies': { loved: true } });
     await preferences.set('scrobbling.service', 'librefm');
@@ -137,7 +187,8 @@ describe('ScrobblingController', function(){
       'scrobbling.service': 'librefm',
     });
 
-    await controller.updateLovedTracks([LADIES]);
+    await controller.handleMessage({ 'scrobbling.refresh': LADIES });
+    await settle();
 
     const url = new URL(request.mock.calls[0].arguments[0]);
     assert.equal(url.origin, 'https://libre.fm');

@@ -17,6 +17,7 @@
  *
  * @typedef {Object} ScrobblerErrors
  * @property {Number} trackNotFound A track unknown to the service, which cannot be loved
+ * @property {Array.<Number>} temporary The request may succeed later
  */
 
 /**
@@ -34,7 +35,7 @@ export const scrobblers = {
     authUrl: 'https://www.last.fm/api/auth/',
     profileUrl: username => `https://www.last.fm/user/${username}`,
     // https://www.last.fm/api/errorcodes
-    errors: { trackNotFound: 6 },
+    errors: { trackNotFound: 6, temporary: [11, 16, 29] },
   },
   librefm: {
     id: 'librefm',
@@ -45,7 +46,7 @@ export const scrobblers = {
     authUrl: 'https://libre.fm/api/auth/',
     profileUrl: username => `https://libre.fm/user/${username}`,
     // https://github.com/someonewithpc/gnufm/blob/master/nixtape/2.0/index.php
-    errors: { trackNotFound: 7 },
+    errors: { trackNotFound: 7, temporary: [11] },
   },
 };
 

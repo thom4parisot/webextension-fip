@@ -156,7 +156,7 @@ export default class Background {
       .then(steps => {
         this.dispatchBroadcasts(steps);
         this.scrobbling.scrobble(steps);
-        this.scrobbling.updateLovedTracks(steps);
+        this.scrobbling.flushLovedTracks();
 
         return steps;
       })

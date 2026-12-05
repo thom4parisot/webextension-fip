@@ -1,6 +1,7 @@
 import debug from '../lib/debug.js';
 import { ScrobblingError } from '../lib/scrobbling.js';
 import { artistOf, trackKey } from '../lib/steps.js';
+import { sameTrack } from './queue.js';
 
 /** @typedef {import('../lib/scrobbling.js').ScrobblingTrack} ScrobblingTrack */
 /** @typedef {import('../lib/stations.js').Step} Step */
@@ -12,49 +13,35 @@ import { artistOf, trackKey } from '../lib/steps.js';
  *
  * @typedef {Object} LoveState
  * @property {Boolean} loved State shown to the user
- * @property {Boolean=} confirmed State last confirmed by Last.fm; undefined until Last.fm confirms a first one
  * @property {Number} updatedAt Last change, in milliseconds
  */
 
 /**
- * How long we trust a loved state, before asking Last.fm again.
+ * How long a loved state stays in the cache.
  */
 export const LOVED_TTL = 7 * 24 * 60 * 60 * 1000;
 
 const MAX_STATES = 200;
 
 /**
- * A state is pending until Last.fm confirms it.
- *
- * @param {LoveState} state
- * @returns {Boolean}
- */
-const isPending = state => state.loved !== state.confirmed;
-
-/**
- * A pending state is always fresh: it must reach Last.fm, whatever its age.
- *
- * @param {LoveState} state
- * @returns {Boolean}
- */
-const isFresh = state => isPending(state) || Date.now() - state.updatedAt < LOVED_TTL;
-
-/**
  * Loved tracks, cached in the `scrobbling.loved` preference.
  *
- * User actions update the cache right away, then are sent to Last.fm in the background.
- * Last.fm is only asked about tracks missing from the cache, or not checked for a week.
+ * User actions update the cache right away, and wait in the queue until the service receives them.
+ * The service is asked about a track only when the popup shows it.
  */
 export default class LovedTracks {
   /**
    * @param {Object} options
    * @param {Preferences} options.preferences
    * @param {ScrobblingAPI} options.client
+   * @param {import('./queue.js').default} options.queue Where the actions wait to be sent
    */
-  constructor ({ preferences, client }) {
+  constructor ({ preferences, client, queue }) {
     this.preferences = preferences;
     this.client = client;
-    this.syncing = Promise.resolve();
+    this.queue = queue;
+
+    queue.onSettled((call, sent) => this.settle(call, sent));
   }
 
   /**
@@ -74,51 +61,50 @@ export default class LovedTracks {
     return this.toggle(step, false);
   }
 
+  /**
+   * Shows the state right away, and queues it; the queue cancels the opposite action still waiting.
+   */
   toggle (step, loved) {
-    const key = trackKey(step);
+    const params = { artist: artistOf(step), track: step.title };
 
-    this.saveState(key, { artist: artistOf(step), track: step.title, loved, confirmed: this.states[key]?.confirmed });
+    this.saveState(trackKey(step), { ...params, loved });
+
+    if (this.client.service) {
+      this.queue.add({ service: this.client.service.id, method: loved ? 'love' : 'unlove', params });
+    }
 
     return this.flush();
   }
 
   /**
-   * Asks Last.fm whether the user loves the tracks missing from the cache.
+   * Whether an action on a track waits in the queue.
    *
-   * @param {Array.<Step>} steps
-   * @returns {Promise}
+   * @param {ScrobblingTrack} params
+   * @returns {Boolean}
    */
-  lookup (steps) {
-    return steps
-      .filter(step => !this.isKnown(step))
-      .reduce((previous, step) => previous.then(() => this.ask(step)), Promise.resolve());
+  isPending (params) {
+    return this.queue.items.some(call => call.method !== 'scrobble'
+      && call.service === this.client.service?.id
+      && sameTrack(call.params, params));
   }
 
   /**
-   * Asks Last.fm again about a track, even when cached: it may have been loved elsewhere.
-   * Pending actions are kept as they are.
+   * Asks the service whether the user loves a track, even when cached: it may have been loved elsewhere.
+   * A track with a pending action is not asked: the action tells its state.
    *
    * @param {Step} step
    * @returns {Promise}
    */
   refresh (step) {
-    return this.ask(step);
-  }
+    const params = { artist: artistOf(step), track: step.title };
+    const username = this.preferences.get(`scrobbling.${this.client.service?.id}.username`);
 
-  ask (step) {
-    if (!this.client.isConfigured()) {
+    if (!this.client.isConfigured() || !username || !step.authors || this.isPending(params)) {
       return Promise.resolve();
     }
 
-    const username = this.preferences.get(`scrobbling.${this.client.service.id}.username`);
-    const before = this.states[trackKey(step)];
-
-    if (!username || !step.authors || (before && isPending(before))) {
-      return Promise.resolve();
-    }
-
-    return this.client.isLoved({ artist: artistOf(step), track: step.title, username })
-      // a track unknown to the service cannot be loved: no need to ask again before the TTL
+    return this.client.isLoved({ ...params, username })
+      // a track unknown to the service cannot be loved
       // other refusals (an invalid session…) tell nothing about the track: nothing is cached
       .catch(error => {
         if (error instanceof ScrobblingError && error.code === this.client.service.errors.trackNotFound) {
@@ -127,100 +113,38 @@ export default class LovedTracks {
 
         throw error;
       })
-      .then(loved => this.remember(step, loved, before))
+      // the user may have changed it while the service was asked
+      .then(loved => {
+        if (!this.isPending(params)) {
+          this.saveState(trackKey(step), { ...params, loved });
+        }
+
+        return loved;
+      })
       .catch(debug);
   }
 
   /**
-   * Saves the state told by Last.fm, unless the user changed it in the meantime.
-   *
-   * @param {Step} step
-   * @param {Boolean} loved State told by Last.fm
-   * @param {LoveState=} before State when Last.fm was asked, if any
-   */
-  remember (step, loved, before) {
-    const key = trackKey(step);
-    const state = this.states[key];
-
-    if (state?.loved === before?.loved && state?.confirmed === before?.confirmed) {
-      this.saveState(key, { artist: artistOf(step), track: step.title, loved, confirmed: loved });
-    }
-  }
-
-  isKnown (step) {
-    const state = this.states[trackKey(step)];
-
-    return Boolean(state) && isFresh(state);
-  }
-
-  /**
-   * Sends the pending states to Last.fm, one flush after the other.
+   * Sends the queued calls.
    *
    * @returns {Promise}
    */
   flush () {
-    this.syncing = this.syncing.then(() => this.sync());
-
-    return this.syncing;
+    return this.queue.replay(this.client);
   }
 
   /**
-   * Sends each pending state to Last.fm, one request after the other.
+   * An action refused by the service is undone.
    *
-   * - accepted: the state is confirmed as it is;
-   * - refused by Last.fm (`ScrobblingError`): the state goes back to the confirmed one, and the refusal is logged;
-   * - network failure: the state stays pending, until the next flush.
-   *
-   * States are read when the sync starts: a click made meanwhile waits for the next flush.
-   *
-   * @returns {Promise}
+   * @param {import('./queue.js').QueuedCall} call
+   * @param {Boolean} sent
    */
-  sync () {
-    if (!this.client.isConfigured()) {
-      return Promise.resolve();
-    }
-
-    return Object.entries(this.states)
-      .filter(([, state]) => isPending(state))
-      .reduce((previous, [key, { artist, track, loved }]) => previous
-        .then(() => loved ? this.client.love({ artist, track }) : this.client.unlove({ artist, track }))
-        .then(() => this.updateState(key, { confirmed: loved }))
-        .catch(error => {
-          debug(error);
-
-          if (error instanceof ScrobblingError) {
-            this.revertState(key);
-          }
-        }), Promise.resolve());
-  }
-
-  /**
-   * Changes some values of a cached state; nothing happens when the state is gone.
-   *
-   * @param {String} key Track key
-   * @param {Partial<LoveState>} values
-   */
-  updateState (key, values) {
+  settle ({ service, method, params }, sent) {
+    const key = `${params.artist}|${params.track}`.toLowerCase();
     const state = this.states[key];
 
-    if (state) {
-      this.saveState(key, { ...state, ...values });
-    }
-  }
-
-  /**
-   * Restores the state last confirmed by Last.fm, or forgets the track when none was.
-   *
-   * @param {String} key Track key
-   */
-  revertState (key) {
-    const { confirmed } = this.states[key] ?? {};
-
-    if (confirmed === undefined) {
-      this.persist(Object.fromEntries(Object.entries(this.states).filter(([other]) => other !== key)));
-    }
-    else {
-      this.updateState(key, { loved: confirmed });
+    if (!sent && method !== 'scrobble' && service === this.client.service?.id && state) {
+      this.saveState(key, { ...state, loved: method !== 'love' });
     }
   }
 
@@ -236,13 +160,13 @@ export default class LovedTracks {
 
   /**
    * Stores the states in the `scrobbling.loved` preference.
-   * Expired states are dropped, and only the most recent `MAX_STATES` are kept.
+   * Expired states are dropped, unless an action waits for them; only the most recent `MAX_STATES` are kept.
    *
    * @param {Object.<String, ScrobblingTrack & LoveState>} states
    */
   persist (states) {
     const kept = Object.entries(states)
-      .filter(([, state]) => isFresh(state))
+      .filter(([, state]) => this.isPending(state) || Date.now() - state.updatedAt < LOVED_TTL)
       .sort(([, a], [, b]) => b.updatedAt - a.updatedAt)
       .slice(0, MAX_STATES);
 

@@ -4,6 +4,7 @@ import Steps, {artistOf} from '../lib/steps.js';
 import ScrobblingAPI from '../lib/scrobbling.js';
 import { activeScrobbler, scrobblers } from '../lib/scrobblers.js';
 import LovedTracks from './loved-tracks.js';
+import Queue from './queue.js';
 
 /** @typedef {import('../lib/stations.js').Step} Step */
 /** @typedef {import('../lib/scrobblers.js').Scrobbler} Scrobbler */
@@ -21,8 +22,13 @@ export default class ScrobblingController {
     this.preferences = preferences;
     this.identity = identity;
 
+    // no replay while offline, nor while the radio fails to play: the network is likely down
+    this.queue = new Queue({
+      preferences,
+      canReplay: () => globalThis.navigator?.onLine !== false && preferences.get('radio.state') !== states.ERRORED,
+    });
     this.client = this.createClient();
-    this.lovedTracks = new LovedTracks({ preferences, client: this.client });
+    this.lovedTracks = new LovedTracks({ preferences, client: this.client, queue: this.queue });
 
     // each service keeps its session: switching does not disconnect from the other one
     // the loved tracks belong to the previous service: they are asked again to the new one
@@ -47,8 +53,12 @@ export default class ScrobblingController {
    */
   createClient() {
     const service = activeScrobbler(this.preferences);
+    const client = new ScrobblingAPI(service, service && this.preferences.get(`scrobbling.${service.id}.token`));
 
-    return new ScrobblingAPI(service, service && this.preferences.get(`scrobbling.${service.id}.token`));
+    // the service answers again: the queued calls may reach it
+    client.onSuccess = () => this.queue.replay(client);
+
+    return client;
   }
 
   useClient(client) {
@@ -120,13 +130,13 @@ export default class ScrobblingController {
   }
 
   /**
-   * Retries the pending loved tracks, then fills the cache with the broadcast ones.
+   * Retries the pending loved tracks.
+   * Whether a track is loved is only asked by the popup, for the track it shows.
    *
-   * @param {Array.<Step>} steps
    * @returns {Promise}
    */
-  updateLovedTracks(steps) {
-    return this.lovedTracks.flush().then(() => this.lovedTracks.lookup(steps));
+  flushLovedTracks() {
+    return this.lovedTracks.flush();
   }
 
   /**
@@ -178,11 +188,16 @@ export default class ScrobblingController {
     var previous = this.previousBroadcast;
 
     if (step && previous.authors && step.title !== previous.title && step.authors !== previous.authors) {
-      this.client.scrobble({
-        artist: artistOf(previous),
-        track: previous.title,
-        when: Date.now() - 120 // let's pretend we listened to it 2 minutes ago
+      this.queue.add({
+        service: this.client.service.id,
+        method: 'scrobble',
+        params: {
+          artist: artistOf(previous),
+          track: previous.title,
+          when: Date.now() - 120 // let's pretend we listened to it 2 minutes ago
+        },
       });
+      this.queue.replay(this.client);
     }
   }
 }
