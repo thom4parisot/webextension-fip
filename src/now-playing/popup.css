@@ -2,31 +2,10 @@
   --default-transition-duration: 0.3s;
   --default-transition-function: ease-out;
   --gutter-width: 10px;
-
-  --brand-color: #e07;
-  --background-color: #fafafa;
-  --alternate-background-color: #f0f0f0;
-  --border-color: #e07;
-  --foreground-color: var(--brand-color);
-  --text-color: #212529;
-  --text-icon-color: #383e45;
 }
 
-@media (prefers-color-scheme:dark) {
-  :root {
-    --background-color: rgba(32,35,38,.93);
-    --alternate-background-color: #202326;
-    --border-color: #484b4e;
-    --text-color: #c4c5c6;
-    --text-icon-color: #7f8183;
-  }
-}
-
+/* colours and typography: see ../resources/theme.css */
 body{
-  background: var(--background-color);
-  color: var(--text-color);
-  font-family: "Helvetica Neue", "Trebuchet MS", Trebuchet, sans-serif;
-  font-size: 14px;
   margin: 0;
   padding: 0;
   min-width: 300px;
@@ -98,12 +77,9 @@ h2{
   outline: none;
 }
 
-.love::before{
-  content: '♡';
-}
-
-.love[aria-pressed="true"]::before{
-  content: '♥';
+/* a loved track has a filled heart */
+.love[aria-pressed="true"]{
+  --icon-fill: currentColor;
 }
 
 
@@ -132,10 +108,10 @@ footer{
   border-top: 2px solid var(--border-color);
 }
 
-header a,
-footer a {
+header a {
   color: var(--brand-color);
 }
+
 
 footer.alternate {
   opacity: 0.3;
@@ -167,9 +143,11 @@ header {
 }
 
 #playback-button{
+  /* thinner than the other icons: it is twice their size */
+  --icon-stroke-width: 1.5;
   background: transparent;
   border: none;
-  color: var(--border-color);
+  color: var(--brand-color);
   cursor: pointer;
   font-size: 1em;
   opacity: 1;
@@ -328,15 +306,6 @@ article{
   flex: 1 1 auto;
   padding-left: 0;
 }
-  article a{
-    color: var(--text-color);
-    text-decoration: none;
-  }
-    article a:focus,
-    article a:hover{
-      color: #E2007A;
-      text-decoration: underline;
-    }
 
 .ng-hide {
   display: none !important;
@@ -470,4 +439,11 @@ article{
    border-color: var(--foreground-color);
    color: var(--foreground-color);
    font-weight: bold;
+ }
+ /* the FIP colour lacks contrast on the dark background */
+ @media (prefers-color-scheme:dark) {
+   .status[data-status="current"]{
+     border-color: #fff;
+     color: #fff;
+   }
  }

@@ -1,5 +1,5 @@
 import Background from '../../background/controller.js';
-import ScrobblingController from '../../lastfm/controller.js';
+import ScrobblingController from '../../scrobbling/controller.js';
 import TabStrategy from '../tab/strategy.js';
 import BackgroundStrategy from './strategy.js';
 
@@ -7,6 +7,6 @@ import BackgroundStrategy from './strategy.js';
 const isAndroid = navigator.userAgent.includes('Android');
 
 Background.init({
-  lastfm: ScrobblingController,
+  scrobbling: ScrobblingController,
   player: isAndroid ? new TabStrategy() : new BackgroundStrategy(),
 });

@@ -1,5 +1,6 @@
 import Broadcast from '../lib/broadcast.js';
-import lastFm from '../lib/lastfm.js';
+import ScrobblingAPI from '../lib/scrobbling.js';
+import { activeScrobbler } from '../lib/scrobblers.js';
 import {stations} from '../lib/stations.js';
 import {trackKey} from '../lib/steps.js';
 
@@ -16,9 +17,13 @@ export default function BroadcastController($scope, chrome, preferences, $timeou
 
   $scope.stations = stations;
   $scope.currentStation = preferences.get('playback.station', 'fip-paris');
-  $scope.lastfm_enabled = lastFm.isEnabled() && preferences.get("lastfm.scrobbling") && preferences.get("lastfm.username");
 
-  $scope.canLove = lastFm.isEnabled() && Boolean(preferences.get("lastfm.username"));
+  const scrobbler = activeScrobbler(preferences);
+  const isConnected = ScrobblingAPI.isEnabled(scrobbler) && Boolean(preferences.get(`scrobbling.${scrobbler.id}.username`));
+
+  $scope.scrobblerName = scrobbler?.name;
+  $scope.scrobbling_enabled = isConnected && preferences.get("scrobbling.enabled");
+  $scope.canLove = isConnected;
   $scope.loved = preferences.get('scrobbling.loved', {});
 
   $scope.broadcasts = preferences.get('broadcasts', []);
@@ -34,7 +39,7 @@ export default function BroadcastController($scope, chrome, preferences, $timeou
     $scope.$apply(() => $scope.loved = preferences.get('scrobbling.loved', {}));
   });
 
-  // the displayed track may have been loved elsewhere, such as on Last.fm
+  // the displayed track may have been loved elsewhere, such as on the website of the service
   // watched by key: the broadcasts list is replaced every 30 seconds
   $scope.$watch(() => trackKey($scope.broadcasts[$scope.current_index] ?? {}), () => {
     const broadcast = $scope.broadcasts[$scope.current_index];
@@ -47,7 +52,7 @@ export default function BroadcastController($scope, chrome, preferences, $timeou
 
   $scope.isLoved = broadcast => Boolean($scope.loved[trackKey(broadcast)]?.loved);
 
-  // optimistic update: the background sends it to Last.fm, then updates `scrobbling.loved`
+  // optimistic update: the background sends it to the scrobbling service, then updates `scrobbling.loved`
   $scope.toggleLove = function toggleLove({ authors, interpreters, title }){
     const step = { authors, interpreters, title };
     const key = trackKey(step);

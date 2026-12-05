@@ -2,7 +2,7 @@
 
 > Listen to [FIP Radio](https://www.fip.fr/) in a minimalistic browser interface.
 > FIP is an eclectic and ad-free radio station.
-> Optionnally scrobble tracks to your last.fm account.
+> Optionnally scrobble tracks to your [Last.fm](https://www.last.fm) or [Libre.fm](https://libre.fm) account.
 
 Oh, and it's **ads free** and **trackers free**.<br>
 Check the [privacy policy](PRIVACY_POLICY.md) to know more how first-parties (aka. _not me_) may collect data about you.
@@ -19,9 +19,9 @@ I developed this extension to listen to my favourite radio station when [I moved
 | ![][img-now]     | ![][img-history]    |
 
 
-| Select a station | Scrobble to last.fm |
-| ---              | ---                 |
-| ![][img-stations]| ![][img-lastfm]     |
+| Select a station | Scrobble to Last.fm or Libre.fm |
+| ---              | ---                             |
+| ![][img-stations]| ![][img-lastfm]                 |
 
 # Install in your browser
 
@@ -119,7 +119,12 @@ $ npm run package
 
 `npm run package` builds the extension, then zips the `build/` folder into `dist/webextension-fip-v<version>.zip` with [web-ext](https://github.com/mozilla/web-ext). It also archives the committed source code (`git archive HEAD`) into `dist/webextension-fip-v<version>-source.zip`.
 
-The Last.fm API credentials are inlined at build time from the `LAST_FM_KEY` and `LAST_FM_SECRET` environment variables, or from a `.env` file (see [`.env.example`](.env.example)). Without them, the rebuilt files only differ from the published ones by these two strings, and Last.fm scrobbling is disabled.
+The scrobbling API credentials are inlined at build time from environment variables, or from a `.env` file (see [`.env.example`](.env.example)):
+
+- `LAST_FM_KEY` and `LAST_FM_SECRET` for [Last.fm](https://www.last.fm/api/account/create);
+- `LIBRE_FM_KEY` and `LIBRE_FM_SECRET` for [Libre.fm](https://libre.fm/api-keys.php).
+
+Without them, the rebuilt files only differ from the published ones by these strings, and scrobbling to the matching service is disabled. The release workflow reads them from the secrets of the `Webstores` environment.
 
 # Privacy Policy
 

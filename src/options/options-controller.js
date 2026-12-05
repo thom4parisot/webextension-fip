@@ -1,5 +1,5 @@
-import {stations} from '../lib/stations.js';
-import lastFm from '../lib/lastfm.js';
+import ScrobblingAPI from '../lib/scrobbling.js';
+import { scrobblers } from '../lib/scrobblers.js';
 
 /**
  * Options Controller
@@ -8,23 +8,14 @@ import lastFm from '../lib/lastfm.js';
  * @param {Object} chrome
  * @constructor
  */
-export default function OptionsController($scope, chrome, preferences, $timeout){
-  $scope.stations = stations;
-
-  $scope.currentStation = preferences.get('playback.station', 'fip-paris');
+export default function OptionsController($scope, chrome, preferences){
   $scope.quality = preferences.get('playback.quality', 'hd');
-  $scope.saveStatus = 'idle';
-  $scope.lastfm_enabled = lastFm.isEnabled() && chrome.canAuthenticate;
+  // yearly donations on Liberapay, in euros
+  $scope.donations = ['2', '5', '10'];
+  $scope.scrobbling_available = Object.values(scrobblers).some(service => ScrobblingAPI.isEnabled(service)) && chrome.canAuthenticate;
 
-  $scope.save = function(){
-    $scope.saveStatus = 'saved';
-    preferences.setAll({
-      'playback.station': $scope.currentStation,
-      'playback.quality': $scope.quality,
-    });
-
-    $timeout(() => $scope.saveStatus = 'idle', 2000);
-  };
+  // saved on each change, like the scrobbling settings
+  $scope.saveQuality = () => preferences.set('playback.quality', $scope.quality);
 }
 
-OptionsController.$inject = ['$scope', 'chrome', 'preferences', '$timeout'];
+OptionsController.$inject = ['$scope', 'chrome', 'preferences'];

@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{'extension_name' | i18n}}</title>
+  <link rel="stylesheet" href="../resources/theme.css"/>
   <link rel="stylesheet" href="popup.css"/>
 </head>
 <body ng-controller="BroadcastController" aria-live>
@@ -36,7 +37,7 @@
       <article class="panel" id="content">
         <h2 class="title" ng-show="broadcast.title && broadcast.authors">
           <a ng-href="https://www.last.fm/search/tracks?q={{[(broadcast | artist), broadcast.album, broadcast.title] | searchQuery}}" target="_blank">{{broadcast.title}}</a>
-          <button type="button" class="love" ng-if="canLove" ng-click="toggleLove(broadcast)" aria-pressed="{{isLoved(broadcast)}}" title="{{(isLoved(broadcast) ? 'unlove_track' : 'love_track') | i18n}}" aria-label="{{(isLoved(broadcast) ? 'unlove_track' : 'love_track') | i18n}}"></button>
+          <button type="button" class="love" ng-if="canLove" ng-click="toggleLove(broadcast)" aria-pressed="{{isLoved(broadcast)}}" title="{{(isLoved(broadcast) ? 'unlove_track' : 'love_track') | i18n}}" aria-label="{{(isLoved(broadcast) ? 'unlove_track' : 'love_track') | i18n}}"><svg class="icon" aria-hidden="true"><use href="../resources/icons.svg#heart"/></svg></button>
         </h2>
 
         <h2 class="title" ng-show="!broadcast.authors">{{broadcast.title || ('no_information' | i18n)}}</h2>
@@ -98,7 +99,7 @@
         </select>
       </li>
       <li>
-        <svg class="icon" role="img" aria-label="Last.fm Status" ng-class="{'icon-activated': lastfm_enabled, 'icon-deactivated': !lastfm_enabled}"><use href="../resources/icons.svg#lastdotfm"/></svg>
+        <svg class="icon" role="img" ng-attr-aria-label="{{ 'scrobbling_status' | i18n:scrobblerName }}" ng-class="{'icon-activated': scrobbling_enabled, 'icon-deactivated': !scrobbling_enabled}"><use href="../resources/icons.svg#lastdotfm"/></svg>
         <a href="#settings">{{ 'change_settings' | i18n }}</a>
       </li>
     </ul>

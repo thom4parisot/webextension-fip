@@ -18,10 +18,10 @@ export function createStorage (items = {}) {
         notify(changes);
         return Promise.resolve();
       },
-      remove: key => {
-        const changes = { [key]: { oldValue: items[key] } };
+      remove: keys => {
+        const changes = Object.fromEntries([keys].flat().map(key => [key, { oldValue: items[key] }]));
 
-        delete items[key];
+        Object.keys(changes).forEach(key => delete items[key]);
         notify(changes);
         return Promise.resolve();
       },
