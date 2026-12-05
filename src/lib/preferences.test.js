@@ -127,4 +127,73 @@ describe('Preferences', function(){
     assert.equal(manager.get("playback.quality"), "hifi");
     assert.equal(storage.items[manager.namespace + "playback.quality"], "hifi");
   });
+
+  describe('#ready renames the Last.fm preferences', function(){
+    const stored = values => Object.fromEntries(Object.entries(values).map(([key, value]) => [manager.namespace + key, value]));
+
+    it('moves them under `scrobbling.`', async function(){
+      Object.assign(storage.items, stored({
+        'lastfm.scrobbling': false,
+        'lastfm.token': 'session key',
+        'lastfm.username': 'jane',
+      }));
+
+      await manager.ready();
+
+      assert.deepStrictEqual(storage.items, stored({
+        'scrobbling.enabled': false,
+        'scrobbling.lastfm.token': 'session key',
+        'scrobbling.lastfm.username': 'jane',
+      }));
+      assert.equal(manager.get('scrobbling.lastfm.username'), 'jane');
+      assert.equal(manager.get('lastfm.username'), null);
+    });
+
+    it('never overwrites a new preference', async function(){
+      Object.assign(storage.items, stored({
+        'lastfm.username': 'jane',
+        'scrobbling.lastfm.username': 'john',
+      }));
+
+      await manager.ready();
+
+      assert.deepStrictEqual(storage.items, stored({ 'scrobbling.lastfm.username': 'john' }));
+      assert.equal(manager.get('scrobbling.lastfm.username'), 'john');
+    });
+
+    it('leaves the other preferences untouched', async function(){
+      Object.assign(storage.items, stored({
+        'playback.station': 'theme-jazz',
+        'scrobbling.loved': { 'lee fields|ladies': { loved: true } },
+      }));
+      const set = mock.method(storage.local, 'set');
+
+      await manager.ready();
+
+      assert.equal(set.mock.callCount(), 0);
+      assert.deepStrictEqual(storage.items, stored({
+        'playback.station': 'theme-jazz',
+        'scrobbling.loved': { 'lee fields|ladies': { loved: true } },
+      }));
+    });
+
+    it('can run again, in each extension context', async function(){
+      Object.assign(storage.items, stored({ 'lastfm.token': 'session key' }));
+      const other = new Preferences(storage, legacyStorage);
+
+      await Promise.all([manager.ready(), other.ready()]);
+      await new Preferences(storage, legacyStorage).ready();
+
+      assert.deepStrictEqual(storage.items, stored({ 'scrobbling.lastfm.token': 'session key' }));
+      assert.equal(other.get('scrobbling.lastfm.token'), 'session key');
+    });
+
+    it('renames the values migrated from localStorage', async function(){
+      legacyStorage.setItem(manager.namespace + 'lastfm.username', JSON.stringify('jane'));
+
+      await manager.ready();
+
+      assert.deepStrictEqual(storage.items, stored({ 'scrobbling.lastfm.username': 'jane' }));
+    });
+  });
 });

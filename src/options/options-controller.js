@@ -1,5 +1,6 @@
 import {stations} from '../lib/stations.js';
-import lastFm from '../lib/lastfm.js';
+import ScrobblingAPI from '../lib/scrobbling.js';
+import { scrobblers } from '../lib/scrobblers.js';
 
 /**
  * Options Controller
@@ -14,7 +15,7 @@ export default function OptionsController($scope, chrome, preferences, $timeout)
   $scope.currentStation = preferences.get('playback.station', 'fip-paris');
   $scope.quality = preferences.get('playback.quality', 'hd');
   $scope.saveStatus = 'idle';
-  $scope.lastfm_enabled = lastFm.isEnabled() && chrome.canAuthenticate;
+  $scope.lastfm_enabled = ScrobblingAPI.isEnabled(scrobblers.lastfm) && chrome.canAuthenticate;
 
   $scope.save = function(){
     $scope.saveStatus = 'saved';

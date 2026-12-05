@@ -1,6 +1,7 @@
 import {states} from '../lib/radio.js';
 import Steps, {artistOf} from '../lib/steps.js';
-import LastfmAPI from '../lib/lastfm.js';
+import ScrobblingAPI from '../lib/scrobbling.js';
+import { scrobblers } from '../lib/scrobblers.js';
 import LovedTracks from './loved-tracks.js';
 
 /** @typedef {import('../lib/stations.js').Step} Step */
@@ -10,12 +11,12 @@ export default class ScrobblingController {
     this.previousBroadcast = {};
     this.preferences = preferences;
 
-    this.client = new LastfmAPI(preferences.get('lastfm.token'));
+    this.client = new ScrobblingAPI(scrobblers.lastfm, preferences.get('scrobbling.lastfm.token'));
     this.lovedTracks = new LovedTracks({ preferences, client: this.client });
 
     // stops scrobbling as soon as the user disconnects from the options page
-    preferences.onChange(['lastfm.token'], () => {
-      this.client.session_key = preferences.get('lastfm.token');
+    preferences.onChange(['scrobbling.lastfm.token'], () => {
+      this.client.session_key = preferences.get('scrobbling.lastfm.token');
     });
   }
 
@@ -29,9 +30,9 @@ export default class ScrobblingController {
     return this.client.getSessionKey(token).then(data => {
       this.client.session_key = data.sessionKey;
 
-      preferences.set('lastfm.token', data.sessionKey);
-      preferences.set('lastfm.username', data.userName);
-      preferences.set('lastfm.scrobbling', true);
+      preferences.set('scrobbling.lastfm.token', data.sessionKey);
+      preferences.set('scrobbling.lastfm.username', data.userName);
+      preferences.set('scrobbling.enabled', true);
 
       return data;
     });
@@ -39,7 +40,7 @@ export default class ScrobblingController {
 
   scrobble(steps) {
     const radioState = this.preferences.get('radio.state');
-    const isScrobblingEnabled = this.preferences.get('lastfm.scrobbling', true);
+    const isScrobblingEnabled = this.preferences.get('scrobbling.enabled', true);
 
     if (radioState !== states.PLAYING || isScrobblingEnabled === false) {
       return;

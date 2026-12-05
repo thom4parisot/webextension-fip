@@ -1,11 +1,11 @@
 import debug from '../lib/debug.js';
-import { LastfmError } from '../lib/lastfm.js';
+import { ScrobblingError } from '../lib/scrobbling.js';
 import { artistOf, trackKey } from '../lib/steps.js';
 
-/** @typedef {import('../lib/lastfm.js').ScrobblingTrack} ScrobblingTrack */
+/** @typedef {import('../lib/scrobbling.js').ScrobblingTrack} ScrobblingTrack */
 /** @typedef {import('../lib/stations.js').Step} Step */
 /** @typedef {import('../lib/preferences.js').default} Preferences */
-/** @typedef {import('../lib/lastfm.js').default} LastfmAPI */
+/** @typedef {import('../lib/scrobbling.js').default} ScrobblingAPI */
 
 /**
  * Whether the user loves a track.
@@ -56,7 +56,7 @@ export default class LovedTracks {
   /**
    * @param {Object} options
    * @param {Preferences} options.preferences
-   * @param {LastfmAPI} options.client
+   * @param {ScrobblingAPI} options.client
    */
   constructor ({ preferences, client }) {
     this.preferences = preferences;
@@ -113,7 +113,7 @@ export default class LovedTracks {
   }
 
   ask (step) {
-    const username = this.preferences.get('lastfm.username');
+    const username = this.preferences.get('scrobbling.lastfm.username');
     const before = this.states[trackKey(step)];
 
     if (!this.client.isConfigured() || !username || !step.authors || (before && isPending(before))) {
@@ -124,7 +124,7 @@ export default class LovedTracks {
       // a track unknown to Last.fm cannot be loved: no need to ask again before the TTL
       // other refusals (an invalid session…) tell nothing about the track: nothing is cached
       .catch(error => {
-        if (error instanceof LastfmError && error.code === TRACK_NOT_FOUND) {
+        if (error instanceof ScrobblingError && error.code === TRACK_NOT_FOUND) {
           return false;
         }
 
@@ -171,7 +171,7 @@ export default class LovedTracks {
    * Sends each pending state to Last.fm, one request after the other.
    *
    * - accepted: the state is confirmed as it is;
-   * - refused by Last.fm (`LastfmError`): the state goes back to the confirmed one, and the refusal is logged;
+   * - refused by Last.fm (`ScrobblingError`): the state goes back to the confirmed one, and the refusal is logged;
    * - network failure: the state stays pending, until the next flush.
    *
    * States are read when the sync starts: a click made meanwhile waits for the next flush.
@@ -191,7 +191,7 @@ export default class LovedTracks {
         .catch(error => {
           debug(error);
 
-          if (error instanceof LastfmError) {
+          if (error instanceof ScrobblingError) {
             this.revertState(key);
           }
         }), Promise.resolve());

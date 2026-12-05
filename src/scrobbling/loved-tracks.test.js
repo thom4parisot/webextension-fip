@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { beforeEach, describe, it, mock } from 'node:test';
 
 import LovedTracks, { LOVED_TTL } from './loved-tracks.js';
-import { LastfmError } from '../lib/lastfm.js';
+import { ScrobblingError } from '../lib/scrobbling.js';
 import Preferences from '../lib/preferences.js';
 import { createStorage } from '../lib/test-doubles.js';
 
@@ -25,7 +25,7 @@ describe('LovedTracks', function(){
   beforeEach(async function(){
     preferences = new Preferences(createStorage(), { length: 0 });
     await preferences.ready();
-    await preferences.set('lastfm.username', 'jane');
+    await preferences.set('scrobbling.lastfm.username', 'jane');
 
     client = createClient();
     lovedTracks = new LovedTracks({ preferences, client });
@@ -61,7 +61,7 @@ describe('LovedTracks', function(){
     });
 
     it('should forget an action refused by Last.fm', async () => {
-      client.love.mock.mockImplementationOnce(() => Promise.reject(new LastfmError({ error: 6, message: 'Track not found' })));
+      client.love.mock.mockImplementationOnce(() => Promise.reject(new ScrobblingError({ error: 6, message: 'Track not found' })));
 
       await lovedTracks.love(LADIES);
 
@@ -70,7 +70,7 @@ describe('LovedTracks', function(){
 
     it('should log an action refused by Last.fm, with its code', async (t) => {
       const log = t.mock.method(console, 'error', () => {});
-      client.love.mock.mockImplementationOnce(() => Promise.reject(new LastfmError({ error: 9, message: 'Invalid session key' })));
+      client.love.mock.mockImplementationOnce(() => Promise.reject(new ScrobblingError({ error: 9, message: 'Invalid session key' })));
 
       await lovedTracks.love(LADIES);
 
@@ -80,7 +80,7 @@ describe('LovedTracks', function(){
 
     it('should restore the last synced state when Last.fm refuses an action', async () => {
       await lovedTracks.love(LADIES);
-      client.unlove.mock.mockImplementationOnce(() => Promise.reject(new LastfmError({ error: 9, message: 'Invalid session key' })));
+      client.unlove.mock.mockImplementationOnce(() => Promise.reject(new ScrobblingError({ error: 9, message: 'Invalid session key' })));
 
       await lovedTracks.unlove(LADIES);
 
@@ -108,7 +108,7 @@ describe('LovedTracks', function(){
     });
 
     it('should remember a track unknown to Last.fm as not loved', async () => {
-      client.isLoved.mock.mockImplementationOnce(() => Promise.reject(new LastfmError({ error: 6, message: 'Track not found' })));
+      client.isLoved.mock.mockImplementationOnce(() => Promise.reject(new ScrobblingError({ error: 6, message: 'Track not found' })));
 
       await lovedTracks.lookup([CAROUSEL]);
       await lovedTracks.lookup([CAROUSEL]);
@@ -119,8 +119,8 @@ describe('LovedTracks', function(){
 
     it('should log a refusal from Last.fm, unless the track is unknown', async (t) => {
       const log = t.mock.method(console, 'error', () => {});
-      client.isLoved.mock.mockImplementationOnce(() => Promise.reject(new LastfmError({ error: 6, message: 'Track not found' })));
-      client.isLoved.mock.mockImplementationOnce(() => Promise.reject(new LastfmError({ error: 9, message: 'Invalid session key' })), 1);
+      client.isLoved.mock.mockImplementationOnce(() => Promise.reject(new ScrobblingError({ error: 6, message: 'Track not found' })));
+      client.isLoved.mock.mockImplementationOnce(() => Promise.reject(new ScrobblingError({ error: 9, message: 'Invalid session key' })), 1);
 
       await lovedTracks.lookup([LADIES, CAROUSEL]);
 
@@ -130,7 +130,7 @@ describe('LovedTracks', function(){
 
     it('should ask again after any other refusal from Last.fm', async (t) => {
       t.mock.method(console, 'error', () => {});
-      client.isLoved.mock.mockImplementationOnce(() => Promise.reject(new LastfmError({ error: 9, message: 'Invalid session key' })));
+      client.isLoved.mock.mockImplementationOnce(() => Promise.reject(new ScrobblingError({ error: 9, message: 'Invalid session key' })));
 
       await lovedTracks.lookup([CAROUSEL]);
       assert.equal(lovedTracks.states['vulfpeck|carousel'], undefined);

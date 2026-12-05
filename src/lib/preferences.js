@@ -1,4 +1,15 @@
 /**
+ * Preferences renamed since previous versions (<= 1.9.0): old key, new key.
+ *
+ * @type {Object.<String, String>}
+ */
+const RENAMED_KEYS = {
+  'lastfm.scrobbling': 'scrobbling.enabled',
+  'lastfm.token': 'scrobbling.lastfm.token',
+  'lastfm.username': 'scrobbling.lastfm.username',
+};
+
+/**
  * Preferences persisted with the WebExtension `storage.local` API.
  *
  * Values are cached in memory so `get()` stays synchronous.
@@ -53,6 +64,7 @@ export default class Preferences {
   ready () {
     this.loading = this.loading || this.storage.local.get(null)
       .then(items => Object.keys(items).length ? items : this.migrateLocalStorage())
+      .then(items => this.renameKeys(items))
       .then(items => Object.assign(this.cache, items))
       .then(() => this);
 
@@ -76,6 +88,32 @@ export default class Preferences {
     const items = Object.fromEntries(keys.map(key => [key, JSON.parse(legacyStorage.getItem(key))]));
 
     return this.storage.local.set(items).then(() => items);
+  }
+
+  /**
+   * Renames the preferences listed in `RENAMED_KEYS`.
+   * A new key is never overwritten, and the old one is removed anyway.
+   * Each extension context may run it: once renamed, there is nothing left to do.
+   *
+   * @param {Object} items Stored values
+   * @returns {Promise.<Object>} Stored values, once renamed
+   */
+  renameKeys (items) {
+    const renamed = Object.entries(RENAMED_KEYS)
+      .map(([from, to]) => [this.namespace + from, this.namespace + to])
+      .filter(([from]) => from in items);
+
+    if (!renamed.length) {
+      return Promise.resolve(items);
+    }
+
+    const values = Object.fromEntries(renamed.filter(([, to]) => !(to in items)).map(([from, to]) => [to, items[from]]));
+    const obsolete = renamed.map(([from]) => from);
+    const kept = Object.fromEntries(Object.entries(items).filter(([key]) => !obsolete.includes(key)));
+
+    return this.storage.local.set(values)
+      .then(() => this.storage.local.remove(obsolete))
+      .then(() => ({ ...kept, ...values }));
   }
 
   /**

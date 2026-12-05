@@ -1,5 +1,6 @@
 import Broadcast from '../lib/broadcast.js';
-import lastFm from '../lib/lastfm.js';
+import ScrobblingAPI from '../lib/scrobbling.js';
+import { scrobblers } from '../lib/scrobblers.js';
 import {stations} from '../lib/stations.js';
 import {trackKey} from '../lib/steps.js';
 
@@ -16,9 +17,9 @@ export default function BroadcastController($scope, chrome, preferences, $timeou
 
   $scope.stations = stations;
   $scope.currentStation = preferences.get('playback.station', 'fip-paris');
-  $scope.lastfm_enabled = lastFm.isEnabled() && preferences.get("lastfm.scrobbling") && preferences.get("lastfm.username");
+  $scope.lastfm_enabled = ScrobblingAPI.isEnabled(scrobblers.lastfm) && preferences.get("scrobbling.enabled") && preferences.get("scrobbling.lastfm.username");
 
-  $scope.canLove = lastFm.isEnabled() && Boolean(preferences.get("lastfm.username"));
+  $scope.canLove = ScrobblingAPI.isEnabled(scrobblers.lastfm) && Boolean(preferences.get("scrobbling.lastfm.username"));
   $scope.loved = preferences.get('scrobbling.loved', {});
 
   $scope.broadcasts = preferences.get('broadcasts', []);

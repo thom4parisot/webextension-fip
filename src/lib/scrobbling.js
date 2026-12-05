@@ -1,7 +1,6 @@
 import md5 from 'blueimp-md5';
 
-const LAST_FM_KEY = process.env.LAST_FM_KEY;
-const LAST_FM_SECRET = process.env.LAST_FM_SECRET;
+/** @typedef {import('./scrobblers.js').Scrobbler} Scrobbler */
 
 /**
  * Supported API Methods.
@@ -9,7 +8,7 @@ const LAST_FM_SECRET = process.env.LAST_FM_SECRET;
  *
  * @type {Object}
  */
-const LAST_FM_API_METHODS = {
+const API_METHODS = {
   "track.scrobble": "POST",
   "track.updateNowPlaying": "POST",
   "track.love": "POST",
@@ -19,20 +18,19 @@ const LAST_FM_API_METHODS = {
 };
 
 /**
- * Generate a signature for the HTTP Call
+ * Generate a signature for the HTTP Call, with the credentials of a service.
  *
  * @see http://www.last.fm/api/authspec#8
- * @param {Object} params Objects to sign
- * @param {String} secret
+ * @param {Object} params Parameters to sign, without `format`
+ * @param {Pick<Scrobbler, 'key' | 'secret'>} credentials
  * @returns {String}
  */
-function generateSignature(params, secret = LAST_FM_SECRET) {
-  delete params.api_sig;
+export function generateSignature(params, { key, secret }) {
+  const signed = { ...params, api_key: key };
+  delete signed.api_sig;
 
-  params.api_key = LAST_FM_KEY;
-
-  const signature = Object.keys(params).sort().reduce((previous, key) => {
-    return previous + key + params[key];
+  const signature = Object.keys(signed).sort().reduce((previous, name) => {
+    return previous + name + signed[name];
   }, '');
 
   return md5(signature + secret);
@@ -47,23 +45,27 @@ function generateSignature(params, secret = LAST_FM_SECRET) {
  */
 
 /**
- * Request refused by Last.fm, as opposed to a network failure.
+ * Request refused by the scrobbling service, as opposed to a network failure.
  *
  * @see https://www.last.fm/api/errorcodes
  */
-export class LastfmError extends Error {
+export class ScrobblingError extends Error {
   constructor({ error, message }) {
     // the code tells what went wrong, such as 9 for an invalid session
     super(`${message} (code ${error})`);
-    this.name = 'LastfmError';
+    this.name = 'ScrobblingError';
     this.code = error;
   }
 }
 
-export default class LastfmAPI {
-  constructor(token) {
+export default class ScrobblingAPI {
+  /**
+   * @param {Scrobbler} service
+   * @param {String=} token Session key
+   */
+  constructor(service, token) {
+    this.service = service;
     this.session_key = token || null;
-    this.api_url = "https://ws.audioscrobbler.com/2.0/";
   }
 
   /**
@@ -72,32 +74,35 @@ export default class LastfmAPI {
    * @returns {Boolean}
    */
   isConfigured() {
-    return Boolean(LAST_FM_SECRET && LAST_FM_KEY && this.session_key);
-  }
-
-  static isEnabled() {
-    return Boolean(LAST_FM_SECRET && LAST_FM_KEY);
+    return ScrobblingAPI.isEnabled(this.service) && Boolean(this.session_key);
   }
 
   /**
-   * Send a raw HTTP request to Last.fm.
+   * Whether the extension was built with the credentials of a service.
+   *
+   * @param {Scrobbler} service
+   * @returns {Boolean}
+   */
+  static isEnabled(service) {
+    return Boolean(service?.key && service?.secret);
+  }
+
+  /**
+   * Send a raw HTTP request to the scrobbling service.
    * Also applies some signature magic.
    *
    * @param {Object} data
-   * @param {Function=} done
    */
   sendRequest(data) {
-    const method = LAST_FM_API_METHODS[data.method];
-
-    if (this.session_key) {
-      data.sk = this.session_key;
-    }
+    const method = API_METHODS[data.method];
+    const { key } = this.service;
 
     return Promise.resolve()
-      .then(() => Object.assign({}, data, {
-        format: 'json',
-        api_sig: generateSignature(data)
-      }))
+      .then(() => {
+        const params = { ...data, api_key: key, ...(this.session_key && { sk: this.session_key }) };
+
+        return { ...params, format: 'json', api_sig: generateSignature(params, this.service) };
+      })
       .then((payload) => {
         const params = new URLSearchParams(payload);
         const options = {
@@ -108,12 +113,12 @@ export default class LastfmAPI {
             'Content-Type': 'application/x-www-form-urlencoded'
           }
         };
-        return fetch(`${this.api_url}?${method === 'GET' ? params : ''}`, options);
+        return fetch(`${this.service.apiUrl}?${method === 'GET' ? params : ''}`, options);
       })
       .then((response) => response.json())
       .then((response) => {
         if (response.error) {
-          throw new LastfmError(response);
+          throw new ScrobblingError(response);
         }
 
         return response;

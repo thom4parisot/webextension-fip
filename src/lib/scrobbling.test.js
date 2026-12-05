@@ -1,13 +1,16 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import lastFm from './lastfm.js';
+import md5 from 'blueimp-md5';
+
+import ScrobblingAPI, { generateSignature } from './scrobbling.js';
+import { scrobblers } from './scrobblers.js';
 import fixtures from '../../resources/fixtures/livemeta.json' with { type: 'json' };
 
 import {withLivemetaResponse} from './stations.js';
 import Steps from './steps.js';
 
-describe('Last.fm', function(){
+describe('ScrobblingAPI', function(){
   const song = Steps.getAll(withLivemetaResponse(fixtures))[0];
 
   /**
@@ -23,14 +26,47 @@ describe('Last.fm', function(){
     };
   };
 
+  const lastfm = scrobblers.lastfm;
+
   it('should have API and Secret configured', () => {
-    assert.equal(lastFm.isEnabled(), true);
+    assert.equal(ScrobblingAPI.isEnabled(lastfm), true);
+  });
+
+  it('should be disabled for a service without key', () => {
+    assert.equal(ScrobblingAPI.isEnabled({ ...lastfm, key: '' }), false);
+    assert.equal(ScrobblingAPI.isEnabled({ ...lastfm, secret: '' }), false);
+  });
+
+  it('should sign parameters with the credentials of a service', () => {
+    const params = { method: 'auth.getSession', token: 'abc' };
+
+    assert.equal(generateSignature(params, { key: 'k', secret: 's' }), md5('api_keykmethodauth.getSessiontokenabcs'));
+  });
+
+  it('should send requests to the API of the given service', async (t) => {
+    const getRequest = mockRequest(t);
+    const service = { ...lastfm, key: 'other key', secret: 'other secret', apiUrl: 'https://scrobbler.test/2.0/' };
+
+    await new ScrobblingAPI(service, 'dummy token').nowPlaying({ artist: song.authors, track: song.title });
+
+    const { url, params } = getRequest();
+    const signed = { ...params };
+    delete signed.format;
+
+    assert.equal(url, 'https://scrobbler.test/2.0/?');
+    assert.equal(params.api_key, 'other key');
+    assert.equal(params.api_sig, generateSignature(signed, service));
+  });
+
+  it('should not be configured without a session', () => {
+    assert.equal(new ScrobblingAPI(lastfm).isConfigured(), false);
+    assert.equal(new ScrobblingAPI(lastfm, 'dummy token').isConfigured(), true);
   });
 
   it('should hint a _now playing_ tune', async (t) => {
     const getRequest = mockRequest(t);
 
-    await new lastFm('dummy token').nowPlaying({
+    await new ScrobblingAPI(lastfm, 'dummy token').nowPlaying({
       artist: song.authors,
       track: song.title,
     });
@@ -52,7 +88,7 @@ describe('Last.fm', function(){
   it('should scrobble a tune', async (t) => {
     const getRequest = mockRequest(t);
 
-    await new lastFm('dummy token').scrobble({
+    await new ScrobblingAPI(lastfm, 'dummy token').scrobble({
       artist: song.authors,
       track: song.title,
       when: 1794830063000,
@@ -70,7 +106,7 @@ describe('Last.fm', function(){
   it('should love a tune', async (t) => {
     const getRequest = mockRequest(t);
 
-    await new lastFm('dummy token').love({ artist: song.authors, track: song.title });
+    await new ScrobblingAPI(lastfm, 'dummy token').love({ artist: song.authors, track: song.title });
 
     assert.equal(getRequest().method, 'POST');
     assert.partialDeepStrictEqual(getRequest().params, {
@@ -84,7 +120,7 @@ describe('Last.fm', function(){
   it('should unlove a tune', async (t) => {
     const getRequest = mockRequest(t);
 
-    await new lastFm('dummy token').unlove({ artist: song.authors, track: song.title });
+    await new ScrobblingAPI(lastfm, 'dummy token').unlove({ artist: song.authors, track: song.title });
 
     assert.equal(getRequest().method, 'POST');
     assert.partialDeepStrictEqual(getRequest().params, {
@@ -100,7 +136,7 @@ describe('Last.fm', function(){
       json: () => ({ track: { userloved: '1' } }),
     }));
 
-    const loved = await new lastFm('dummy token').isLoved({ artist: song.authors, track: song.title, username: 'jane' });
+    const loved = await new ScrobblingAPI(lastfm, 'dummy token').isLoved({ artist: song.authors, track: song.title, username: 'jane' });
     const [url, options] = request.mock.calls[0].arguments;
 
     assert.equal(loved, true);
@@ -118,8 +154,8 @@ describe('Last.fm', function(){
       json: () => ({ error: 9, message: 'Invalid session key' }),
     }));
 
-    await assert.rejects(new lastFm('dummy token').love({ artist: song.authors, track: song.title }), {
-      name: 'LastfmError',
+    await assert.rejects(new ScrobblingAPI(lastfm, 'dummy token').love({ artist: song.authors, track: song.title }), {
+      name: 'ScrobblingError',
       code: 9,
     });
   });

@@ -4,12 +4,11 @@ import debug from '../lib/debug.js';
 import {states} from '../lib/radio.js';
 import Steps from '../lib/steps.js';
 import Preferences from '../lib/preferences.js';
+import {scrobblers} from '../lib/scrobblers.js';
 import {getStationBroadcasts, getStationFeed} from '../lib/stations.js';
 
 /** @typedef {import('../lib/stations.js').Step} Step */
 /** @typedef {import('../players/background/strategy.js').PlayerStrategy} PlayerStrategy */
-
-const LAST_FM_KEY = process.env.LAST_FM_KEY;
 
 
 /**
@@ -47,14 +46,14 @@ const BADGE_STATES = {
  *
  * @constructor
  * @param {Object} options
- * @param {typeof import('../lastfm/controller.js').default} options.lastfm
+ * @param {typeof import('../scrobbling/controller.js').default} options.scrobbling
  * @param {PlayerStrategy} options.player Plays the audio stream, depending on the browser capabilities
  */
 export default class Background {
-  constructor({ lastfm, player }){
+  constructor({ scrobbling, player }){
     this.channel = process.env.BUILD_CHANNEL || "stable";
     this.preferences = new Preferences(browser.storage);
-    this.ScrobblingController = lastfm;
+    this.ScrobblingController = scrobbling;
     this.player = player;
   }
 
@@ -81,7 +80,7 @@ export default class Background {
   bootstrap() {
     const {preferences, player} = this;
 
-    this.lastfm = this.ScrobblingController.init({ preferences });
+    this.scrobbling = this.ScrobblingController.init({ preferences });
     player.setUrl(this.getFeed());
 
     this.setupChannelBadge();
@@ -138,7 +137,7 @@ export default class Background {
   handleMessage(message) {
     this.radioStateHandler(message);
     this.handleLastfmAuth(message);
-    this.lastfm.handleMessage(message);
+    this.scrobbling.handleMessage(message);
   }
 
   /**
@@ -158,8 +157,8 @@ export default class Background {
       })
       .then(steps => {
         this.dispatchBroadcasts(steps);
-        this.lastfm.scrobble(steps);
-        this.lastfm.updateLovedTracks(steps);
+        this.scrobbling.scrobble(steps);
+        this.scrobbling.updateLovedTracks(steps);
 
         return steps;
       })
@@ -276,9 +275,9 @@ export default class Background {
 
       browser.identity.launchWebAuthFlow({
         interactive: true,
-        url: `${authUrl}&api_key=${LAST_FM_KEY}`
+        url: `${authUrl}&api_key=${scrobblers.lastfm.key}`
       })
-      .then(url => this.lastfm.handleAuthResponse(url))
+      .then(url => this.scrobbling.handleAuthResponse(url))
       .catch(debug);
     }
   }
