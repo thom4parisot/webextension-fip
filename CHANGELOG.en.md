@@ -7,7 +7,7 @@ Issues and features roadmap are tracked on this page:
 
 # What's New?
 
-## Next version
+## Version 1.10.0
 
 - Scrobble to [Libre.fm](https://libre.fm), or to Last.fm, as chosen in the options ([#69](https://github.com/thom4parisot/webextension-fip/issues/69))
 - Each service keeps its connection: switch from one to the other without disconnecting
@@ -19,7 +19,7 @@ Issues and features roadmap are tracked on this page:
 - Requests to an overloaded service are given up after 2 seconds, then retried after 30 seconds, 1 minute and 1 minute
 - Loved tracks are only checked while the popup is open
 - Links and the playback button in the FIP colour, a heart icon instead of a character, a readable "On Now" tag in the dark theme
-- Fix: scrobbles are dated 2 minutes ago, as intended
+- Fix: scrobbles are dated 2 minutes ago
 
 ## Version 1.9.0
 

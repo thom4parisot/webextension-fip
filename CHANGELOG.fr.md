@@ -7,7 +7,7 @@ Vous pouvez suivre les bugs ou l'implémentation des fonctionnalités à cette a
 
 # Quoi de neuf ?
 
-## Prochaine version
+## Version 1.10.0
 
 - Scrobbling vers [Libre.fm](https://libre.fm), au choix avec Last.fm, dans les options ([#69](https://github.com/thom4parisot/webextension-fip/issues/69))
 - Chaque service garde sa connexion : on bascule de l'un à l'autre sans se déconnecter
@@ -19,7 +19,7 @@ Vous pouvez suivre les bugs ou l'implémentation des fonctionnalités à cette a
 - Les requêtes vers un service saturé sont abandonnées au bout de 2 secondes, puis relancées après 30 secondes, 1 minute et 1 minute
 - Les favoris ne sont vérifiés que lorsque la pop-up est ouverte
 - Liens et bouton de lecture aux couleurs de FIP, icône de cœur au lieu d'un caractère, étiquette « En direct » lisible en thème sombre
-- Correction : les scrobbles sont datés de 2 minutes avant, comme prévu
+- Correction : les scrobbles sont datés de 2 minutes avant
 
 ## Version 1.9.0
 
