@@ -106,16 +106,9 @@ describe('ScrobblingController', function(){
       assert.deepStrictEqual(requestedUrls(), ['https://ws.audioscrobbler.com']);
     });
 
-    it('should not scrobble until the user enabled it', async () => {
+    it('should not scrobble until the user enabled it, nor once disabled', async () => {
       controller.scrobble(onAir());
-      await settle();
-
-      assert.equal(request.mock.callCount(), 0);
-    });
-
-    it('should not scrobble once the user disabled it', async () => {
       await preferences.set('scrobbling.enabled', false);
-
       controller.scrobble(onAir());
       await settle();
 
@@ -144,13 +137,14 @@ describe('ScrobblingController', function(){
       return () => Object.defineProperty(globalThis, 'navigator', navigator);
     };
 
-    it('should keep a scrobble while offline, then send it once another request succeeds', async (t) => {
+    it('should keep a scrobble dated 2 minutes ago while offline, then send it once another request succeeds', async (t) => {
+      t.mock.timers.enable({ apis: ['Date'], now: 1_000_000 });
       const goOnline = goOffline(t);
 
       controller.previousBroadcast = LADIES;
       controller.processScrobbling(CAROUSEL);
       await settle();
-      assert.partialDeepStrictEqual(preferences.get('scrobbling.queue'), [{ service: 'lastfm', method: 'scrobble', params: { artist: 'Lee Fields', track: 'Ladies' } }]);
+      assert.partialDeepStrictEqual(preferences.get('scrobbling.queue'), [{ service: 'lastfm', method: 'scrobble', params: { artist: 'Lee Fields', track: 'Ladies', when: 1_000_000 - 2 * 60 * 1000 } }]);
 
       goOnline();
       controller.processNowPlaying(CAROUSEL);

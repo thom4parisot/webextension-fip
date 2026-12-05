@@ -194,7 +194,7 @@ export default class ScrobblingController {
         params: {
           artist: artistOf(previous),
           track: previous.title,
-          when: Date.now() - 120 // let's pretend we listened to it 2 minutes ago
+          when: Date.now() - 2 * 60 * 1000 // let's pretend we listened to it 2 minutes ago
         },
       });
       this.queue.replay(this.client);
