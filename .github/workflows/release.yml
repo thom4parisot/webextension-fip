@@ -15,10 +15,10 @@ jobs:
 
     - run: npm clean-install-test
 
-    # checks the extension still builds, without the Last.fm secrets
+    # checks the extension still builds, without the scrobbling secrets
     - run: npm run package
 
-  # the Last.fm secrets are only available to tags, in the Webstores environment
+  # the scrobbling secrets are only available to tags, in the Webstores environment
   package:
     needs: test
     if: ${{ github.ref_type == 'tag' }}
@@ -32,6 +32,8 @@ jobs:
     env:
       LAST_FM_SECRET: ${{ secrets.LAST_FM_SECRET }}
       LAST_FM_KEY: ${{ secrets.LAST_FM_KEY }}
+      LIBRE_FM_SECRET: ${{ secrets.LIBRE_FM_SECRET }}
+      LIBRE_FM_KEY: ${{ secrets.LIBRE_FM_KEY }}
     steps:
     - uses: actions/checkout@v7
 

@@ -26,4 +26,25 @@ export const scrobblers = {
     authUrl: 'https://www.last.fm/api/auth/',
     profileUrl: username => `https://www.last.fm/user/${username}`,
   },
+  librefm: {
+    id: 'librefm',
+    name: 'Libre.fm',
+    key: process.env.LIBRE_FM_KEY,
+    secret: process.env.LIBRE_FM_SECRET,
+    apiUrl: 'https://libre.fm/2.0/',
+    authUrl: 'https://libre.fm/api/auth/',
+    profileUrl: username => `https://libre.fm/user/${username}`,
+  },
 };
+
+export const DEFAULT_SCROBBLER = 'lastfm';
+
+/**
+ * Service chosen in the options.
+ *
+ * @param {import('./preferences.js').default} preferences
+ * @returns {Scrobbler}
+ */
+export function activeScrobbler (preferences) {
+  return scrobblers[preferences.get('scrobbling.service', DEFAULT_SCROBBLER)] ?? scrobblers[DEFAULT_SCROBBLER];
+}

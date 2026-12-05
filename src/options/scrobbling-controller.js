@@ -1,32 +1,43 @@
-import { scrobblers } from '../lib/scrobblers.js';
-
-const getProfileUrl = scrobblers.lastfm.profileUrl;
+import ScrobblingAPI from '../lib/scrobbling.js';
+import { DEFAULT_SCROBBLER, scrobblers } from '../lib/scrobblers.js';
 
 export default function ScrobblingController($scope, chrome, preferences){
-  $scope.scrobblingEnabled = preferences.get("scrobbling.enabled");
-  $scope.lastfmUsername = preferences.get("scrobbling.lastfm.username");
-  $scope.lastfmUserProfile = getProfileUrl($scope.lastfmUsername);
+  $scope.scrobblers = Object.values(scrobblers).filter(service => ScrobblingAPI.isEnabled(service));
 
-  $scope.$watch("scrobblingEnabled", function(value){
+  // `ng-repeat` creates child scopes: the radio buttons need an object to share the value
+  $scope.settings = {};
+
+  const load = () => {
+    $scope.settings.service = preferences.get('scrobbling.service', DEFAULT_SCROBBLER);
+    $scope.scrobblingEnabled = preferences.get('scrobbling.enabled');
+    $scope.usernames = Object.fromEntries($scope.scrobblers.map(({ id }) => [id, preferences.get(`scrobbling.${id}.username`)]));
+  };
+
+  load();
+
+  $scope.$watch('scrobblingEnabled', function(value){
     preferences.set('scrobbling.enabled', value);
   });
 
-  // the background page saves the session once the last.fm authentication succeeds
-  preferences.onChange(['scrobbling.lastfm.username'], () => {
-    $scope.$apply(() => {
-      $scope.scrobblingEnabled = preferences.get("scrobbling.enabled");
-      $scope.lastfmUsername = preferences.get("scrobbling.lastfm.username");
-      $scope.lastfmUserProfile = getProfileUrl($scope.lastfmUsername);
-    });
+  // the background page saves the session once the authentication succeeds
+  preferences.onChange($scope.scrobblers.map(({ id }) => `scrobbling.${id}.username`), () => {
+    $scope.$apply(load);
   });
 
-  $scope.disconnect = ($event) => {
+  $scope.saveService = () => {
+    preferences.set('scrobbling.service', $scope.settings.service);
+  };
+
+  $scope.disconnect = ($event, { id }) => {
     $event.preventDefault();
-    preferences.del("scrobbling.enabled");
-    preferences.del("scrobbling.lastfm.username");
-    preferences.del("scrobbling.lastfm.token");
-    preferences.del("scrobbling.loved");
-    $scope.lastfmUsername = null;
+    preferences.del(`scrobbling.${id}.username`);
+    preferences.del(`scrobbling.${id}.token`);
+
+    if (id === $scope.settings.service) {
+      preferences.del('scrobbling.loved');
+    }
+
+    $scope.usernames[id] = null;
   };
 
   $scope.toggle = ($event) => {
@@ -34,12 +45,10 @@ export default function ScrobblingController($scope, chrome, preferences){
     $scope.scrobblingEnabled = !$scope.scrobblingEnabled;
   };
 
-  $scope.startAuthentication = function($event){
+  // the background page builds the authorization URL, then waits for the session
+  $scope.startAuthentication = function($event, { id }){
     $event.preventDefault();
-    const cb = chrome.getRedirectURL('auth.html');
-    const authUrl = `${scrobblers.lastfm.authUrl}?cb=${cb}`;
-
-    chrome.notify('lastfm.auth.request', authUrl);
+    chrome.notify('scrobbling.auth.request', id);
   };
 }
 

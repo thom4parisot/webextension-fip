@@ -12,6 +12,7 @@ const DAY = 24 * 60 * 60 * 1000;
 
 function createClient () {
   return {
+    service: { id: 'lastfm' },
     isConfigured: () => true,
     love: mock.fn(() => Promise.resolve({})),
     unlove: mock.fn(() => Promise.resolve({})),

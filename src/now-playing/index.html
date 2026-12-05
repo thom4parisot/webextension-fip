@@ -98,7 +98,7 @@
         </select>
       </li>
       <li>
-        <svg class="icon" role="img" aria-label="Last.fm Status" ng-class="{'icon-activated': lastfm_enabled, 'icon-deactivated': !lastfm_enabled}"><use href="../resources/icons.svg#lastdotfm"/></svg>
+        <svg class="icon" role="img" ng-attr-aria-label="{{ 'scrobbling_status' | i18n:scrobblerName }}" ng-class="{'icon-activated': scrobbling_enabled, 'icon-deactivated': !scrobbling_enabled}"><use href="../resources/icons.svg#lastdotfm"/></svg>
         <a href="#settings">{{ 'change_settings' | i18n }}</a>
       </li>
     </ul>

@@ -3,7 +3,7 @@
     "message": "FIP Radio"
   },
   "extension_description": {
-    "message": "Unofficial FIP Radio player. One-click playback, Last.fm scrobbling and 'now playing' informations display."
+    "message": "Unofficial FIP Radio player. One-click playback, Last.fm or Libre.fm scrobbling and 'now playing' informations display."
   },
   "artist": {
     "message": "artist"
@@ -76,8 +76,13 @@
   "resume_scrobbling": {
     "message": "Resume scrobbling"
   },
-  "link_lastfm": {
-    "message": "Link your last.fm account"
+  "link_account": {
+    "message": "Link your $service$ account",
+    "placeholders": {
+      "service": {
+        "content": "$1"
+      }
+    }
   },
   "disconnect": {
     "message": "Disconnect"
@@ -90,5 +95,16 @@
   },
   "support_scrobbling": {
     "message": "Last.fm favourites need a Pro subscription: support on Liberapay"
+  },
+  "scrobbling_service": {
+    "message": "Scrobbling service"
+  },
+  "scrobbling_status": {
+    "message": "$service$ status",
+    "placeholders": {
+      "service": {
+        "content": "$1"
+      }
+    }
   }
 }

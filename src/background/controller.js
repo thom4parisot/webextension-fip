@@ -4,7 +4,6 @@ import debug from '../lib/debug.js';
 import {states} from '../lib/radio.js';
 import Steps from '../lib/steps.js';
 import Preferences from '../lib/preferences.js';
-import {scrobblers} from '../lib/scrobblers.js';
 import {getStationBroadcasts, getStationFeed} from '../lib/stations.js';
 
 /** @typedef {import('../lib/stations.js').Step} Step */
@@ -80,7 +79,7 @@ export default class Background {
   bootstrap() {
     const {preferences, player} = this;
 
-    this.scrobbling = this.ScrobblingController.init({ preferences });
+    this.scrobbling = this.ScrobblingController.init({ preferences, identity: browser.identity });
     player.setUrl(this.getFeed());
 
     this.setupChannelBadge();
@@ -136,7 +135,6 @@ export default class Background {
    */
   handleMessage(message) {
     this.radioStateHandler(message);
-    this.handleLastfmAuth(message);
     this.scrobbling.handleMessage(message);
   }
 
@@ -267,19 +265,6 @@ export default class Background {
     this.player.setUrl(this.getFeed());
     this.player.reload();
     this.requestBroadcasts();
-  }
-
-  handleLastfmAuth(message) {
-    if ('lastfm.auth.request' in message) {
-      const authUrl = message['lastfm.auth.request'];
-
-      browser.identity.launchWebAuthFlow({
-        interactive: true,
-        url: `${authUrl}&api_key=${scrobblers.lastfm.key}`
-      })
-      .then(url => this.scrobbling.handleAuthResponse(url))
-      .catch(debug);
-    }
   }
 
   /**

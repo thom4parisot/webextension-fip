@@ -3,7 +3,7 @@
     "message": "FIP Radio"
   },
   "extension_description": {
-    "message": "Lecteur audio FIP Radio non-officiel. Écoute en 1-click, scrobbling Last.fm et affichage des informations du direct."
+    "message": "Lecteur audio FIP Radio non-officiel. Écoute en 1-click, scrobbling Last.fm ou Libre.fm et affichage des informations du direct."
   },
   "artist": {
     "message": "artiste"
@@ -73,8 +73,13 @@
   "resume_scrobbling": {
     "message": "Relancer le scrobbling"
   },
-  "link_lastfm": {
-    "message": "Connecter mon compte last.fm"
+  "link_account": {
+    "message": "Connecter mon compte $service$",
+    "placeholders": {
+      "service": {
+        "content": "$1"
+      }
+    }
   },
   "disconnect": {
     "message": "Déconnecter"
@@ -87,5 +92,16 @@
   },
   "support_scrobbling": {
     "message": "Les favoris Last.fm nécessitent un abonnement Pro : soutenir sur Liberapay"
+  },
+  "scrobbling_service": {
+    "message": "Service de scrobbling"
+  },
+  "scrobbling_status": {
+    "message": "État de $service$",
+    "placeholders": {
+      "service": {
+        "content": "$1"
+      }
+    }
   }
 }

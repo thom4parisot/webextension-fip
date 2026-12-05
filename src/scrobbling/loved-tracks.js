@@ -113,7 +113,7 @@ export default class LovedTracks {
   }
 
   ask (step) {
-    const username = this.preferences.get('scrobbling.lastfm.username');
+    const username = this.preferences.get(`scrobbling.${this.client.service.id}.username`);
     const before = this.states[trackKey(step)];
 
     if (!this.client.isConfigured() || !username || !step.authors || (before && isPending(before))) {

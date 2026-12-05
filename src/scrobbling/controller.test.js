@@ -1,0 +1,157 @@
+import assert from 'node:assert/strict';
+import { beforeEach, describe, it, mock } from 'node:test';
+
+import ScrobblingController from './controller.js';
+import Preferences from '../lib/preferences.js';
+import { createStorage } from '../lib/test-doubles.js';
+
+const LADIES = { authors: 'Lee Fields', title: 'Ladies' };
+
+/**
+ * Lets the requests prepared in the background reach `fetch`.
+ */
+const settle = () => new Promise(resolve => setImmediate(resolve));
+
+/**
+ * `browser.identity` double: the user grants access, and is sent back with `token`.
+ */
+function createIdentity (token = 'auth token') {
+  return {
+    getRedirectURL: path => `https://extension.test/${path}`,
+    launchWebAuthFlow: mock.fn(() => Promise.resolve(`https://extension.test/auth.html?token=${token}`)),
+  };
+}
+
+describe('ScrobblingController', function(){
+  let preferences, identity, controller, request;
+
+  beforeEach(async function(t){
+    preferences = new Preferences(createStorage(), { length: 0 });
+    await preferences.ready();
+    await preferences.setAll({
+      'scrobbling.lastfm.token': 'lastfm session',
+      'scrobbling.lastfm.username': 'jane',
+    });
+
+    identity = createIdentity();
+    request = t.mock.method(globalThis, 'fetch', () => Promise.resolve({
+      json: () => ({ session: { key: 'new session', name: 'john' }, track: { userloved: '0' } }),
+    }));
+    controller = ScrobblingController.init({ preferences, identity });
+  });
+
+  const requestedUrls = () => request.mock.calls.map(call => new URL(call.arguments[0]).origin);
+
+  it('should scrobble to Last.fm by default', async () => {
+    controller.processNowPlaying(LADIES);
+    await settle();
+
+    assert.deepStrictEqual(requestedUrls(), ['https://ws.audioscrobbler.com']);
+    assert.equal(Object.fromEntries(request.mock.calls[0].arguments[1].body).sk, 'lastfm session');
+  });
+
+  it('should scrobble to the service chosen in the options', async () => {
+    await preferences.setAll({ 'scrobbling.librefm.token': 'librefm session', 'scrobbling.service': 'librefm' });
+
+    controller.processNowPlaying(LADIES);
+    await settle();
+
+    assert.deepStrictEqual(requestedUrls(), ['https://libre.fm']);
+    assert.equal(Object.fromEntries(request.mock.calls[0].arguments[1].body).sk, 'librefm session');
+  });
+
+  it('should keep the session of the other service', async () => {
+    await preferences.setAll({ 'scrobbling.librefm.token': 'librefm session', 'scrobbling.service': 'librefm' });
+    await preferences.set('scrobbling.service', 'lastfm');
+
+    controller.processNowPlaying(LADIES);
+    await settle();
+
+    assert.deepStrictEqual(requestedUrls(), ['https://ws.audioscrobbler.com']);
+    assert.equal(preferences.get('scrobbling.librefm.token'), 'librefm session');
+  });
+
+  it('should send nothing without a session on the chosen service', async () => {
+    await preferences.set('scrobbling.service', 'librefm');
+
+    controller.processNowPlaying(LADIES);
+    await controller.updateLovedTracks([LADIES]);
+    await settle();
+
+    assert.equal(request.mock.callCount(), 0);
+  });
+
+  it('should forget the loved tracks of the previous service', async () => {
+    await preferences.set('scrobbling.loved', { 'lee fields|ladies': { loved: true } });
+    await preferences.set('scrobbling.service', 'librefm');
+
+    assert.equal(preferences.get('scrobbling.loved'), null);
+  });
+
+  it('should ask the loved tracks of the chosen service user', async () => {
+    await preferences.setAll({
+      'scrobbling.librefm.token': 'librefm session',
+      'scrobbling.librefm.username': 'john',
+      'scrobbling.service': 'librefm',
+    });
+
+    await controller.updateLovedTracks([LADIES]);
+
+    const url = new URL(request.mock.calls[0].arguments[0]);
+    assert.equal(url.origin, 'https://libre.fm');
+    assert.equal(url.searchParams.get('username'), 'john');
+  });
+
+  it('should stop sending once disconnected', async () => {
+    await preferences.del('scrobbling.lastfm.token');
+
+    controller.processNowPlaying(LADIES);
+    await settle();
+
+    assert.equal(request.mock.callCount(), 0);
+  });
+
+  describe('authentication', () => {
+    it('should send the user to the authorization page of a service', async () => {
+      await controller.handleMessage({ 'scrobbling.auth.request': 'librefm' });
+
+      const [{ url, interactive }] = identity.launchWebAuthFlow.mock.calls[0].arguments;
+      const authUrl = new URL(url);
+
+      assert.equal(interactive, true);
+      assert.equal(authUrl.origin + authUrl.pathname, 'https://libre.fm/api/auth/');
+      assert.equal(authUrl.searchParams.get('api_key'), 'test');
+      assert.equal(authUrl.searchParams.get('cb'), 'https://extension.test/auth.html');
+    });
+
+    it('should save the session for the service which asked for it', async () => {
+      await controller.handleMessage({ 'scrobbling.auth.request': 'librefm' });
+
+      assert.deepStrictEqual(requestedUrls(), ['https://libre.fm']);
+      assert.equal(new URL(request.mock.calls[0].arguments[0]).searchParams.get('token'), 'auth token');
+      assert.equal(preferences.get('scrobbling.librefm.token'), 'new session');
+      assert.equal(preferences.get('scrobbling.librefm.username'), 'john');
+      assert.equal(preferences.get('scrobbling.lastfm.token'), 'lastfm session');
+      assert.equal(preferences.get('scrobbling.enabled'), true);
+    });
+
+    it('should save the session for that service, even when the user switched meanwhile', async () => {
+      let grant;
+      identity.launchWebAuthFlow.mock.mockImplementationOnce(() => new Promise(resolve => grant = resolve));
+
+      const authentication = controller.handleMessage({ 'scrobbling.auth.request': 'librefm' });
+      await preferences.set('scrobbling.service', 'lastfm');
+      grant('https://extension.test/auth.html?token=auth token');
+      await authentication;
+
+      assert.equal(preferences.get('scrobbling.librefm.token'), 'new session');
+      assert.equal(preferences.get('scrobbling.lastfm.token'), 'lastfm session');
+    });
+
+    it('should ignore an unknown service', async () => {
+      await controller.handleMessage({ 'scrobbling.auth.request': 'myspace' });
+
+      assert.equal(identity.launchWebAuthFlow.mock.callCount(), 0);
+    });
+  });
+});

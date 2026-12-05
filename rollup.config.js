@@ -8,7 +8,7 @@ import replace from '@rollup/plugin-replace';
 /**
  * Environment variables inlined in the bundles.
  */
-const ENV_VARIABLES = ['BUILD_CHANNEL', 'LAST_FM_KEY', 'LAST_FM_SECRET', 'PREFERENCES_NAMESPACE'];
+const ENV_VARIABLES = ['BUILD_CHANNEL', 'LAST_FM_KEY', 'LAST_FM_SECRET', 'LIBRE_FM_KEY', 'LIBRE_FM_SECRET', 'PREFERENCES_NAMESPACE'];
 
 const plugins = [
   resolve(),

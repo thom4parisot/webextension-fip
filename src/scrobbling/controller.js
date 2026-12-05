@@ -1,40 +1,102 @@
+import debug from '../lib/debug.js';
 import {states} from '../lib/radio.js';
 import Steps, {artistOf} from '../lib/steps.js';
 import ScrobblingAPI from '../lib/scrobbling.js';
-import { scrobblers } from '../lib/scrobblers.js';
+import { activeScrobbler, scrobblers } from '../lib/scrobblers.js';
 import LovedTracks from './loved-tracks.js';
 
 /** @typedef {import('../lib/stations.js').Step} Step */
+/** @typedef {import('../lib/scrobblers.js').Scrobbler} Scrobbler */
+
+const TOKEN_KEYS = Object.keys(scrobblers).map(id => `scrobbling.${id}.token`);
 
 export default class ScrobblingController {
-  constructor ({ preferences }) {
+  /**
+   * @param {Object} options
+   * @param {import('../lib/preferences.js').default} options.preferences
+   * @param {browser.identity} options.identity Where the user grants access to a service
+   */
+  constructor ({ preferences, identity }) {
     this.previousBroadcast = {};
     this.preferences = preferences;
+    this.identity = identity;
 
-    this.client = new ScrobblingAPI(scrobblers.lastfm, preferences.get('scrobbling.lastfm.token'));
+    this.client = this.createClient();
     this.lovedTracks = new LovedTracks({ preferences, client: this.client });
 
-    // stops scrobbling as soon as the user disconnects from the options page
-    preferences.onChange(['scrobbling.lastfm.token'], () => {
-      this.client.session_key = preferences.get('scrobbling.lastfm.token');
+    // each service keeps its session: switching does not disconnect from the other one
+    // the loved tracks belong to the previous service: they are asked again to the new one
+    preferences.onChange(['scrobbling.service'], () => {
+      this.useClient(this.createClient());
+      preferences.del('scrobbling.loved').catch(debug);
     });
+
+    // starts or stops scrobbling as soon as the user connects or disconnects
+    preferences.onChange(TOKEN_KEYS, () => this.useClient(this.createClient()));
   }
 
   static init(options) {
     return new ScrobblingController(options);
   }
 
-  updateUserInfos(token){
-    const {preferences} = this;
+  /**
+   * Client of the service chosen in the options, with its session if any.
+   *
+   * @returns {ScrobblingAPI}
+   */
+  createClient() {
+    const service = activeScrobbler(this.preferences);
 
-    return this.client.getSessionKey(token).then(data => {
-      this.client.session_key = data.sessionKey;
+    return new ScrobblingAPI(service, this.preferences.get(`scrobbling.${service.id}.token`));
+  }
 
-      preferences.set('scrobbling.lastfm.token', data.sessionKey);
-      preferences.set('scrobbling.lastfm.username', data.userName);
-      preferences.set('scrobbling.enabled', true);
+  useClient(client) {
+    this.client = client;
+    this.lovedTracks.client = client;
+  }
 
-      return data;
+  /**
+   * Sends the user to the authorization page of a service, then saves the session it grants.
+   *
+   * @param {String} id Service id
+   * @returns {Promise}
+   */
+  authenticate(id) {
+    const service = scrobblers[id];
+
+    if (!ScrobblingAPI.isEnabled(service)) {
+      return Promise.resolve();
+    }
+
+    const url = new URL(service.authUrl);
+    url.searchParams.set('api_key', service.key);
+    url.searchParams.set('cb', this.identity.getRedirectURL('auth.html'));
+
+    return this.identity.launchWebAuthFlow({ interactive: true, url: url.toString() })
+      .then(responseUrl => this.handleAuthResponse(responseUrl, service))
+      .catch(debug);
+  }
+
+  /**
+   * Saves the session granted by a service: the one which asked for it, even if the user chose another one meanwhile.
+   *
+   * @param {String} responseUrl
+   * @param {Scrobbler} service
+   * @returns {Promise}
+   */
+  handleAuthResponse(responseUrl, service) {
+    const token = new URL(responseUrl).searchParams.get('token');
+
+    if (!token) {
+      return Promise.resolve();
+    }
+
+    return new ScrobblingAPI(service).getSessionKey(token).then(({ sessionKey, userName }) => {
+      return this.preferences.setAll({
+        [`scrobbling.${service.id}.token`]: sessionKey,
+        [`scrobbling.${service.id}.username`]: userName,
+        'scrobbling.enabled': true,
+      });
     });
   }
 
@@ -67,11 +129,16 @@ export default class ScrobblingController {
   }
 
   /**
-   * Handles the loved tracks messages sent by the popup.
+   * Handles the messages sent by the popup and the options page.
    *
    * @param {Object} message
+   * @returns {Promise}
    */
   handleMessage(message) {
+    if ('scrobbling.auth.request' in message) {
+      return this.authenticate(message['scrobbling.auth.request']);
+    }
+
     if ('scrobbling.love' in message) {
       this.lovedTracks.love(message['scrobbling.love']);
     }
@@ -83,12 +150,8 @@ export default class ScrobblingController {
     if ('scrobbling.refresh' in message) {
       this.lovedTracks.refresh(message['scrobbling.refresh']);
     }
-  }
 
-  handleAuthResponse(url) {
-    url.replace(/token=([^&]+)/, (m, token) => {
-      this.updateUserInfos(token);
-    });
+    return Promise.resolve();
   }
 
   processNowPlaying(step) {
