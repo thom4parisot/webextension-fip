@@ -40,11 +40,18 @@ export const scrobblers = {
 export const DEFAULT_SCROBBLER = 'lastfm';
 
 /**
- * Service chosen in the options.
+ * Value of `scrobbling.service` when the user chose no service.
+ */
+export const NO_SCROBBLER = 'none';
+
+/**
+ * Service chosen in the options, or null when the user chose none.
  *
  * @param {import('./preferences.js').default} preferences
- * @returns {Scrobbler}
+ * @returns {Scrobbler?}
  */
 export function activeScrobbler (preferences) {
-  return scrobblers[preferences.get('scrobbling.service', DEFAULT_SCROBBLER)] ?? scrobblers[DEFAULT_SCROBBLER];
+  const id = preferences.get('scrobbling.service', DEFAULT_SCROBBLER);
+
+  return id === NO_SCROBBLER ? null : scrobblers[id] ?? scrobblers[DEFAULT_SCROBBLER];
 }

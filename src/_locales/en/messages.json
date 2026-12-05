@@ -32,13 +32,8 @@
   "lastfm_configuration": {
     "message": "Last.fm Configuration"
   },
-  "scrobbling_as": {
-    "message": "Scrobbling as $username$",
-    "placeholders": {
-      "username": {
-        "content": "$1"
-      }
-    }
+  "connected_as": {
+    "message": "Connected as"
   },
   "enable_scrobbling": {
     "message": "Connect to last.fm"
@@ -61,20 +56,8 @@
   "hifi": {
     "message": "HiFi"
   },
-  "save": {
-    "message": "Save"
-  },
-  "saved": {
-    "message": "Saved! 👌"
-  },
   "change_settings": {
     "message": "Settings"
-  },
-  "pause_scrobbling": {
-    "message": "Pause scrobbling"
-  },
-  "resume_scrobbling": {
-    "message": "Resume scrobbling"
   },
   "link_account": {
     "message": "Link your $service$ account",
@@ -93,9 +76,6 @@
   "unlove_track": {
     "message": "Remove from favourites"
   },
-  "support_scrobbling": {
-    "message": "Last.fm favourites need a Pro subscription: support on Liberapay"
-  },
   "scrobbling_service": {
     "message": "Scrobbling service"
   },
@@ -106,5 +86,45 @@
         "content": "$1"
       }
     }
+  },
+  "scrobbling_none": {
+    "message": "None"
+  },
+  "scrobbling_automatic": {
+    "message": "Automatic scrobbling"
+  },
+  "scrobbling_on": {
+    "message": "On"
+  },
+  "scrobbling_off": {
+    "message": "Off"
+  },
+  "support_extension": {
+    "message": "Support this extension"
+  },
+  "support_liberapay": {
+    "message": "Liberapay:"
+  },
+  "support_give": {
+    "message": "Give €$amount$",
+    "placeholders": {
+      "amount": {
+        "content": "$1"
+      }
+    }
+  },
+  "support_amount": {
+    "message": "€$amount$",
+    "placeholders": {
+      "amount": {
+        "content": "$1"
+      }
+    }
+  },
+  "support_goal": {
+    "message": "Goal: about €100 a year, to pay for Last.fm Pro (needed for favourites) and to acknowledge the work."
+  },
+  "support_coffee": {
+    "message": "Passing through Crest? I'd gladly share a coffee, if that sounds like a friendlier option."
   }
 }

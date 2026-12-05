@@ -4,18 +4,19 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ 'extension_name' | i18n }}</title>
+  <link rel="stylesheet" href="../resources/theme.css"/>
   <style>
     body { padding: 10px; }
     a {
       border-bottom: 1px solid #808080;
-      color: #e07;
+      color: var(--brand-color);
       text-decoration: none;
     }
     a:hover, a:focus {
       border-bottom-color: transparent;
     }
 
-    label, select, input, button[type="submit"] {
+    label, select, input {
       cursor: pointer;
     }
     button[type] {
@@ -29,84 +30,129 @@
       top: -9999px;
       left: -9999px;
     }
-    .label__group {
-      display: inline-block;
-      margin-right: 1em;
+    /* one grid for the whole page: legends on the left, settings on the right */
+    form {
+      column-gap: 1em;
+      display: grid;
+      grid-template-columns: max-content 1fr;
+      row-gap: 1em;
+    }
+    /* the scrobbling fieldsets stay in the form grid */
+    .scrobbling {
+      display: contents;
+    }
+    fieldset {
+      align-items: baseline;
+      border: 0;
+      display: grid;
+      grid-column: 1 / -1;
+      grid-template-columns: subgrid;
+      margin: 0;
+      padding: 0;
+    }
+    /* a floating legend is laid out in the grid, instead of the fieldset border */
+    legend {
+      float: left;
+      padding: 0;
       text-align: right;
-      vertical-align: top;
-      width: 30%;
     }
-    label .label__group {
-      vertical-align: middle;
+    /* texts, links and buttons of a setting, one under the other */
+    .option__group--stacked {
+      align-items: start;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5em;
     }
-    .option__group {
-      display: inline-block;
+    .option__group--stacked p {
+      margin: 0;
     }
   </style>
 </head>
 
 <body ng-controller="OptionsController">
-  <p>
-    <span class="label__group">{{'quality_preference' | i18n}}</span>
+  <form>
+    <fieldset>
+      <legend>{{'support_extension' | i18n}}</legend>
 
-    <label>
-      <input type="radio" name="quality" ng-model="quality" value="sd" ng-true-value="'sd'">
-      {{'sd' | i18n}}
-    </label>
+      <div class="option__group option__group--stacked">
+        <p>
+          {{'support_liberapay' | i18n}}
+          <span ng-repeat="amount in donations"><span ng-if="!$first"> · </span><a ng-href="https://liberapay.com/thom4/donate?currency=EUR&period=yearly&amount={{amount}}" target="_blank" rel="noopener noreferrer">{{ ($first ? 'support_give' : 'support_amount') | i18n:amount }}</a></span>
+        </p>
+        <p>{{'support_goal' | i18n}}</p>
+        <p>{{'support_coffee' | i18n}}</p>
+      </div>
+    </fieldset>
 
-    <label>
-      <input type="radio" name="quality" ng-model="quality" value="hd" ng-true-value="'hd'">
-      {{'hd' | i18n}}
-    </label>
+    <fieldset>
+      <legend>{{'quality_preference' | i18n}}</legend>
 
-    <label>
-      <input type="radio" name="quality" ng-model="quality" value="hifi" ng-true-value="'hifi'">
-      {{'hifi' | i18n}}
-    </label>
-  </p>
+      <div class="option__group">
+        <label>
+          <input type="radio" name="quality" ng-model="quality" value="sd" ng-true-value="'sd'" ng-change="saveQuality()">
+          {{'sd' | i18n}}
+        </label>
 
-  <div ng-controller="ScrobblingController" ng-if="scrobbling_available">
-    <p>
-      <span class="label__group">{{'scrobbling_service' | i18n}}</span>
+        <label>
+          <input type="radio" name="quality" ng-model="quality" value="hd" ng-true-value="'hd'" ng-change="saveQuality()">
+          {{'hd' | i18n}}
+        </label>
 
-      <label ng-repeat="scrobbler in scrobblers">
-        <input type="radio" name="scrobbling-service" ng-model="settings.service" ng-value="scrobbler.id" ng-change="saveService()">
-        {{scrobbler.name}}
-      </label>
+        <label>
+          <input type="radio" name="quality" ng-model="quality" value="hifi" ng-true-value="'hifi'" ng-change="saveQuality()">
+          {{'hifi' | i18n}}
+        </label>
+      </div>
+    </fieldset>
 
-      <span class="option__group" ng-show="usernames[settings.service]">
-        <br>
-        <span role="img" ng-show="scrobblingEnabled">⏸</span> <a href="#pause" ng-click="toggle($event)" ng-show="scrobblingEnabled">{{ 'pause_scrobbling' | i18n }}</a>
-        <span role="img" ng-show="!scrobblingEnabled">▶️</span> <a href="#scrobble" ng-click="toggle($event)" ng-show="!scrobblingEnabled">{{ 'resume_scrobbling' | i18n }}</a>
-      </span>
-    </p>
+    <div class="scrobbling" ng-controller="ScrobblingController" ng-if="scrobbling_available">
+      <fieldset>
+        <legend>{{'scrobbling_service' | i18n}}</legend>
 
-    <p ng-repeat="scrobbler in scrobblers">
-      <span class="label__group">{{scrobbler.name}}</span>
+        <div class="option__group">
+          <label>
+            <input type="radio" name="scrobbling-service" ng-model="settings.service" ng-value="noScrobbler" ng-change="saveService()">
+            {{'scrobbling_none' | i18n}}
+          </label>
 
-      <span class="option__group" ng-show="usernames[scrobbler.id]">
-        <span role="img">🎶</span> <a ng-href="{{scrobbler.profileUrl(usernames[scrobbler.id])}}" target="_blank" ng-bind="'scrobbling_as' | i18n:usernames[scrobbler.id]" rel="noopener noreferrer"></a>
+          <label ng-repeat="scrobbler in scrobblers">
+            <input type="radio" name="scrobbling-service" ng-model="settings.service" ng-value="scrobbler.id" ng-change="saveService()" ng-disabled="!usernames[scrobbler.id]">
+            {{scrobbler.name}}
+          </label>
+        </div>
+      </fieldset>
 
-        <br>
+      <fieldset>
+        <legend>{{'scrobbling_automatic' | i18n}}</legend>
 
-        <span role="img">╳</span> <a href="#logout" ng-click="disconnect($event, scrobbler)">{{ 'disconnect' | i18n }}</a>
+        <div class="option__group">
+          <label>
+            <input type="radio" name="scrobbling-enabled" ng-model="settings.enabled" ng-value="true" ng-change="saveEnabled()">
+            {{'scrobbling_on' | i18n}}
+          </label>
 
-        <span ng-if="scrobbler.id === 'lastfm'">
-          <br>
-          <span role="img">💛</span> <a href="https://liberapay.com/thom4" target="_blank" rel="noopener noreferrer">{{ 'support_scrobbling' | i18n }}</a>
-        </span>
-      </span>
+          <label>
+            <input type="radio" name="scrobbling-enabled" ng-model="settings.enabled" ng-value="false" ng-change="saveEnabled()">
+            {{'scrobbling_off' | i18n}}
+          </label>
+        </div>
+      </fieldset>
 
-      <a ng-href="#" ng-click="startAuthentication($event, scrobbler)" ng-show="!usernames[scrobbler.id]">{{ 'link_account' | i18n:scrobbler.name }}</a>
-    </p>
-  </div>
+      <fieldset ng-repeat="scrobbler in scrobblers">
+        <legend>{{scrobbler.name}}</legend>
 
-  <p>
-    <span class="label__group"></span>
+        <div class="option__group option__group--stacked" ng-show="usernames[scrobbler.id]">
+          <p>{{ 'connected_as' | i18n }} <a ng-href="{{scrobbler.profileUrl(usernames[scrobbler.id])}}" target="_blank" rel="noopener noreferrer">{{usernames[scrobbler.id]}}</a></p>
 
-    <button type="submit" ng-click="save()" ng-show="saveStatus == 'idle'">{{'save' | i18n}}</button>
-    <button type="button" disabled ng-show="saveStatus == 'saved'">{{'saved' | i18n}}</button>
-  </p>
+          <button type="button" ng-click="disconnect($event, scrobbler)">{{ 'disconnect' | i18n }}</button>
+        </div>
+
+        <div class="option__group" ng-show="!usernames[scrobbler.id]">
+          <a ng-href="#" ng-click="startAuthentication($event, scrobbler)">{{ 'link_account' | i18n:scrobbler.name }}</a>
+        </div>
+      </fieldset>
+    </div>
+  </form>
 
   <script src="./app.js" type="module"></script>
 </body>

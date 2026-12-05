@@ -41,13 +41,14 @@ export default class ScrobblingController {
 
   /**
    * Client of the service chosen in the options, with its session if any.
+   * Without a chosen service, the client is never configured: it sends nothing.
    *
    * @returns {ScrobblingAPI}
    */
   createClient() {
     const service = activeScrobbler(this.preferences);
 
-    return new ScrobblingAPI(service, this.preferences.get(`scrobbling.${service.id}.token`));
+    return new ScrobblingAPI(service, service && this.preferences.get(`scrobbling.${service.id}.token`));
   }
 
   useClient(client) {

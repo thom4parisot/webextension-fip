@@ -81,6 +81,17 @@ describe('ScrobblingController', function(){
     assert.equal(request.mock.callCount(), 0);
   });
 
+  it('should send nothing when no service is chosen', async () => {
+    await preferences.set('scrobbling.service', 'none');
+
+    controller.processNowPlaying(LADIES);
+    await controller.updateLovedTracks([LADIES]);
+    await controller.handleMessage({ 'scrobbling.love': LADIES });
+    await settle();
+
+    assert.equal(request.mock.callCount(), 0);
+  });
+
   it('should forget the loved tracks of the previous service', async () => {
     await preferences.set('scrobbling.loved', { 'lee fields|ladies': { loved: true } });
     await preferences.set('scrobbling.service', 'librefm');

@@ -21,7 +21,7 @@ export default function BroadcastController($scope, chrome, preferences, $timeou
   const scrobbler = activeScrobbler(preferences);
   const isConnected = ScrobblingAPI.isEnabled(scrobbler) && Boolean(preferences.get(`scrobbling.${scrobbler.id}.username`));
 
-  $scope.scrobblerName = scrobbler.name;
+  $scope.scrobblerName = scrobbler?.name;
   $scope.scrobbling_enabled = isConnected && preferences.get("scrobbling.enabled");
   $scope.canLove = isConnected;
   $scope.loved = preferences.get('scrobbling.loved', {});

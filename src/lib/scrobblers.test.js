@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import ScrobblingAPI from './scrobbling.js';
-import { scrobblers } from './scrobblers.js';
+import { activeScrobbler, scrobblers } from './scrobblers.js';
 
 describe('scrobblers', function(){
   it('should describe Last.fm', () => {
@@ -23,6 +23,14 @@ describe('scrobblers', function(){
       authUrl: 'https://libre.fm/api/auth/',
     });
     assert.equal(scrobblers.librefm.profileUrl('jane'), 'https://libre.fm/user/jane');
+  });
+
+  it('should tell the service chosen in the options', () => {
+    const preferences = values => ({ get: (key, fallback) => values[key] ?? fallback });
+
+    assert.equal(activeScrobbler(preferences({})), scrobblers.lastfm);
+    assert.equal(activeScrobbler(preferences({ 'scrobbling.service': 'librefm' })), scrobblers.librefm);
+    assert.equal(activeScrobbler(preferences({ 'scrobbling.service': 'none' })), null);
   });
 
   it('should be enabled with the keys given at build time', () => {

@@ -60,7 +60,7 @@ export class ScrobblingError extends Error {
 
 export default class ScrobblingAPI {
   /**
-   * @param {Scrobbler} service
+   * @param {Scrobbler?} service None when the user chose no service
    * @param {String=} token Session key
    */
   constructor(service, token) {

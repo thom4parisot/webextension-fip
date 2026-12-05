@@ -29,13 +29,8 @@
   "status_next": {
     "message": "À venir"
   },
-  "scrobbling_as": {
-    "message": "Scrobble en tant que $username$",
-    "placeholders": {
-      "username": {
-        "content": "$1"
-      }
-    }
+  "connected_as": {
+    "message": "Connecté en tant que"
   },
   "enable_scrobbling": {
     "message": "Connexion à last.fm"
@@ -58,20 +53,8 @@
   "hifi": {
     "message": "HiFi"
   },
-  "save": {
-    "message": "Enregistrer"
-  },
-  "saved": {
-    "message": "Enregistré ! 👌"
-  },
   "change_settings": {
     "message": "Réglages"
-  },
-  "pause_scrobbling": {
-    "message": "Pauser le scrobbling"
-  },
-  "resume_scrobbling": {
-    "message": "Relancer le scrobbling"
   },
   "link_account": {
     "message": "Connecter mon compte $service$",
@@ -90,9 +73,6 @@
   "unlove_track": {
     "message": "Retirer des favoris"
   },
-  "support_scrobbling": {
-    "message": "Les favoris Last.fm nécessitent un abonnement Pro : soutenir sur Liberapay"
-  },
   "scrobbling_service": {
     "message": "Service de scrobbling"
   },
@@ -103,5 +83,45 @@
         "content": "$1"
       }
     }
+  },
+  "scrobbling_none": {
+    "message": "Aucun"
+  },
+  "scrobbling_automatic": {
+    "message": "Scrobbling automatique"
+  },
+  "scrobbling_on": {
+    "message": "Activé"
+  },
+  "scrobbling_off": {
+    "message": "Désactivé"
+  },
+  "support_extension": {
+    "message": "Soutenir cette extension"
+  },
+  "support_liberapay": {
+    "message": "Liberapay :"
+  },
+  "support_give": {
+    "message": "Donner $amount$ €",
+    "placeholders": {
+      "amount": {
+        "content": "$1"
+      }
+    }
+  },
+  "support_amount": {
+    "message": "$amount$ €",
+    "placeholders": {
+      "amount": {
+        "content": "$1"
+      }
+    }
+  },
+  "support_goal": {
+    "message": "Objectif : environ 100 € par an, pour payer Last.fm Pro (nécessaire aux favoris) et reconnaître le travail fourni."
+  },
+  "support_coffee": {
+    "message": "De passage à Crest ? J'accepterai bien volontiers de partager un café, si ça vous paraît une option plus sympathique."
   }
 }
